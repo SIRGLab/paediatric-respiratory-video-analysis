@@ -42,6 +42,8 @@ STAGES = {
 }
 
 
+STAGES["figures-public"] = STAGES["figures"]
+
 # All extended comparisons except the sign-guided model use the public cohort.
 STAGES["extended-public"] = [
     script for script in STAGES["extended"]
@@ -56,7 +58,7 @@ def main():
     parser.add_argument("--reference-archive", type=Path, help="Manuscript ZIP containing the original figure PDFs")
     parser.add_argument("--paper-docx", "--manuscript", type=Path, help="Use Figure 1 embedded in a local DOCX or ODT manuscript")
     args = parser.parse_args()
-    if args.paper_docx and (args.stage != "figures" or args.reference_archive):
+    if args.paper_docx and (args.stage not in ("figures", "figures-public") or args.reference_archive):
         parser.error("--paper-docx is for the figures stage and selects the manuscript source")
     if args.stage == "cases" and not args.reference_archive and not args.dry_run:
         parser.error("--stage cases requires --reference-archive")
@@ -75,6 +77,8 @@ def main():
             extra = ["--public-only"]
         if args.paper_docx and script == "build_lancet_paper_assets.py":
             extra = ["--paper-docx", str(args.paper_docx.resolve())]
+        if args.stage == "figures-public" and script == "build_lancet_paper_assets.py":
+            extra.append("--use-published-sign-auc")
         if args.reference_archive and script == "match_case_panels.py":
             extra = [str(args.reference_archive.resolve())]
         if args.reference_archive and script == "build_figure1_clinical_frames.py":

@@ -87,6 +87,14 @@ class Comparison:
             for bound, target in [("ci_low", low), ("ci_high", high)]:
                 self.value(f"IMCI {metric} {bound}", 100 * imci[f"{metric}_{bound}"], target, 1)
 
+    def recorded_outcome(self):
+        run = json.loads((self.outputs / "temporal_adapter/bootstrap_intervals.json").read_text())
+        labels = {"Temporal classifier-only": "temporal_wob_only", "Temporal RR-guided": "temporal_rr_guided"}
+        for (name, metric), row in keyed(REFERENCE / "model_performance.csv", "model", "metric").items():
+            if name in labels:
+                for bound in ("estimate", "ci_low", "ci_high"):
+                    self.value(f"Table 3 {name} {metric} {bound}", run[labels[name]][metric][bound], row[bound], 3)
+
     def primary(self):
         actual = keyed(self.tables / "model_comparison.csv", "model")
         for (name, metric), row in keyed(REFERENCE / "model_performance.csv", "model", "metric").items():
@@ -191,7 +199,7 @@ class Comparison:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--outputs", type=Path, default=ROOT / "outputs")
-    parser.add_argument("--section", choices=["all", "rr", "primary", "extended", "extended-public", "subgroups", "cases"], default="all")
+    parser.add_argument("--section", choices=["all", "rr", "recorded-outcome", "primary", "extended", "extended-public", "subgroups", "cases"], default="all")
     args = parser.parse_args()
     comparison = Comparison(args.outputs)
     sections = ("rr", "primary", "extended", "subgroups", "cases") if args.section == "all" else (args.section,)

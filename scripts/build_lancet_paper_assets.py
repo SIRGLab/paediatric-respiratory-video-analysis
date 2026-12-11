@@ -371,7 +371,7 @@ def calibration_points(frame, column, bins=10):
     return merged.groupby("bin").agg(predicted=("predicted", "mean"), observed=("observed", "mean")).reset_index()
 
 
-def make_wob_figure() -> None:
+def make_wob_figure(use_published_sign_auc=False) -> None:
     models = load_core_models()
     fig, axes = plt.subplots(1, 3, figsize=(14.2, 4.5), gridspec_kw={"width_ratios": [1, 1.2, 1]})
     colours = {"Optical flow RF": CYAN, "Frozen R3D linear": ORANGE, "Temporal WoB-only": PURPLE, "Temporal RR-guided": BLUE}
@@ -387,8 +387,18 @@ def make_wob_figure() -> None:
     core = pd.read_csv(ROOT / "outputs/paper/tables/model_comparison.csv")
     core = core[["model", "roc_auc", "roc_auc_ci"]].rename(columns={"roc_auc": "estimate", "roc_auc_ci": "ci"})
     extended = pd.read_csv(ROOT / "outputs/paper/tables/extended_video_results.csv")
-    if "Sign-guided quality-aware MIL" not in set(extended.model):
-        raise ValueError("The complete Figure 3 requires the sign-guided analysis from --stage extended")
+    sign_model = "Sign-guided quality-aware MIL"
+    if use_published_sign_auc:
+        published = pd.read_csv(ROOT / "results/extended_video_models.csv").set_index("Model")
+        values = re.fullmatch(r"(\d+\.\d+) \((\d+\.\d+)–(\d+\.\d+)\)", published.at[sign_model, "ROC AUC"])
+        if values is None:
+            raise ValueError("Expected a sign-guided AUC and 95% interval in the Table S1 reference")
+        estimate, low, high = map(float, values.groups())
+        sign_row = {"model": sign_model, "roc_auc_estimate": estimate,
+                    "roc_auc_ci_low": low, "roc_auc_ci_high": high}
+        extended = pd.concat([extended[extended.model != sign_model], pd.DataFrame([sign_row])])
+    elif sign_model not in set(extended.model):
+        raise ValueError("The full refit figure requires the sign-guided analysis from --stage extended")
     extended = extended[["model", "roc_auc_estimate", "roc_auc_ci_low", "roc_auc_ci_high"]]
     extended["estimate"] = extended.roc_auc_estimate
     extended["ci"] = extended.apply(lambda r: f"{r.roc_auc_ci_low:.3f}-{r.roc_auc_ci_high:.3f}", axis=1)
@@ -437,7 +447,10 @@ def make_wob_figure() -> None:
     ax.set(xlabel="Mean predicted probability", ylabel="Observed proportion", title="c  Inner-fold calibration", xlim=(0, 0.65), ylim=(0, 0.65))
     ax.legend(fontsize=7.2, loc="upper left")
     fig.tight_layout(w_pad=2.2)
-    save(fig, "figure3_wob_results")
+    if use_published_sign_auc:
+        fig.text(0.5, 0, "Sign-guided estimate and interval from published Table S1; other panels from this run.",
+                 ha="center", fontsize=8)
+    save(fig, "figure3_public_refit" if use_published_sign_auc else "figure3_wob_results")
 
 
 def subgroup_auc_intervals(frame):
@@ -508,7 +521,7 @@ def build_subgroups():
     make_subgroup_figure(subgroup_auc_intervals(selected))
 
 
-def main(paper_docx=None, subgroups_only=False) -> None:
+def main(paper_docx=None, subgroups_only=False, use_published_sign_auc=False) -> None:
     FIGURES.mkdir(parents=True, exist_ok=True)
     TABLES.mkdir(parents=True, exist_ok=True)
     set_style()
@@ -521,12 +534,13 @@ def main(paper_docx=None, subgroups_only=False) -> None:
     else:
         make_pipeline_figure()
     make_rr_figure()
-    make_wob_figure()
+    make_wob_figure(use_published_sign_auc)
     build_subgroups()
     manifest = {
         "privacy": "Figure 1 contains face-excluded study crops when supplied. Figures 2 and 3 summarise model results.",
         "figures": sorted(path.name for path in FIGURES.glob("figure*.pdf")),
         "tables": sorted(path.name for path in TABLES.glob("*.csv")),
+        "sign_guided_auc_source": "Table S1" if use_published_sign_auc else "local refit",
         "bootstrap_replicates": BOOTSTRAPS,
         "seed": SEED,
     }
@@ -539,5 +553,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--paper-docx", type=Path)
     parser.add_argument("--subgroups-only", action="store_true")
+    parser.add_argument("--use-published-sign-auc", action="store_true")
     args = parser.parse_args()
-    main(args.paper_docx, args.subgroups_only)
+    main(args.paper_docx, args.subgroups_only, args.use_published_sign_auc)

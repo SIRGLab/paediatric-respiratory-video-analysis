@@ -51,10 +51,11 @@ The supplement describes four illustrative cases, including the false positive a
 
 ## Verification
 
-Use a fresh checkout or output tree for each run. After preparing the public cohort and running `primary`, use `extended-public` for VideoMAE, the regional models, dense MIL and clinical context. The full `extended` stage includes sign supervision from the workbook. Run `subgroups` after training the temporal model, or run the full figures stage after all comparators.
+Use a fresh checkout or output tree for each run. After preparing the public cohort and running `primary`, use `extended-public` for VideoMAE, the regional models, dense MIL and clinical context. The full `extended` stage includes sign supervision from the workbook. With public inputs alone, `python scripts/run_pipeline.py --stage figures-public --manuscript manuscript.odt` redraws Figure 3 using the published sign-guided AUC and interval in panel b. The output is named `figure3_public_refit` and labels the source on the plot. All other estimates in that figure come from local predictions. Run `subgroups` after training the temporal model, or run the full figures stage after all comparators.
 
 ```sh
 python tools/verify_refit.py --section rr
+python tools/verify_refit.py --section recorded-outcome  # after the recorded-outcome stage
 python tools/verify_refit.py --section primary
 python tools/verify_refit.py --section extended-public
 python tools/verify_refit.py --section subgroups

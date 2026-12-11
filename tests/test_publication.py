@@ -77,6 +77,14 @@ class PublicationTests(unittest.TestCase):
         self.assertIn("rr incomplete", checked.stderr)
         self.assertIn("extended incomplete", checked.stderr)
 
+    def test_public_figure_marks_the_table_s1_input(self):
+        output = StringIO()
+        with patch.object(sys, "argv", ["run_pipeline.py", "--stage", "figures-public",
+                                       "--manuscript", "paper.odt", "--dry-run"]), redirect_stdout(output):
+            run_pipeline.main()
+        self.assertNotIn("build_figure1_clinical_frames", output.getvalue())
+        self.assertIn("--use-published-sign-auc", output.getvalue())
+
     def test_agreement_metrics_use_recorded_wob_as_reference(self):
         from recession_agreement import estimates
         actual = np.array([1, 1, 1, 0, 0], dtype=bool)
