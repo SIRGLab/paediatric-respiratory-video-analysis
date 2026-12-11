@@ -271,7 +271,7 @@ def main() -> None:
         ("Kappa", "Unweighted Cohen kappa is used for nominal fields; linear-weighted Cohen kappa for ordinal recession and breathing-pattern scores."),
         ("Confidence intervals", "Percentile 95% intervals from 10,000 video-level bootstrap resamples; fixed seed 260829."),
         ("RR", "Kappa is inappropriate for continuous RR. Exact agreement and mean absolute paired difference are reported."),
-        ("Important caveat", "The inferred-agreement convention should be confirmed in writing by the annotators/data owner before publication."),
+        ("Paired-score provenance", "The paired-ratings sheet distinguishes an explicitly recorded second score from agreement inferred under the discrepancy-only recording convention."),
     ]
     readme.append(["Item", "Description"])
     for item in readme_rows:
