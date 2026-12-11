@@ -26,7 +26,19 @@ REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 PKG_REL_NS = "http://schemas.openxmlformats.org/package/2006/relationships"
 
 
-def excel_sheet(path: Path, sheet_name: str):
+def annotation_workbook(path):
+    """Read the compiled study workbook from its original attachment when supplied."""
+    if path.suffix.lower() != ".zip":
+        return path
+    with ZipFile(path) as archive:
+        name = "Compiled compared video labels prior JD and Kian.xlsx"
+        candidates = [item for item in archive.infolist() if Path(item.filename).name == name]
+        if len(candidates) != 1:
+            raise ValueError("Expected exactly one compiled study workbook in the annotation archive")
+        return io.BytesIO(archive.read(candidates[0]))
+
+
+def excel_sheet(path, sheet_name: str):
     """Return an Excel worksheet as {row_number: {column_letter: cached value}}."""
     with ZipFile(path) as archive:
         shared = []
@@ -142,9 +154,8 @@ def main(cohort_only=False):
         print(f"Prepared cohort manifest for {len(records)} children")
         return
 
-    annotation_source = XLSX
+    annotation_source = annotation_workbook(XLSX)
     scoring = excel_sheet(annotation_source, "scoring paed")
-    annotation_source.seek(0) if hasattr(annotation_source, "seek") else None
     comparison = excel_sheet(annotation_source, "comparison of prior and paed")
     comparison_by_id = {row.get("A", ""): row for number, row in comparison.items() if number >= 3 and row.get("A", "").startswith("100-")}
     granular = []

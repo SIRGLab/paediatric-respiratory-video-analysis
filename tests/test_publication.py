@@ -100,6 +100,16 @@ class PublicationTests(unittest.TestCase):
         self.assertNotIn("build_figure1_clinical_frames", output.getvalue())
         self.assertIn("--use-published-sign-auc", output.getvalue())
 
+    def test_attachment_selects_the_compiled_workbook(self):
+        from zipfile import ZipFile
+        from build_manifests import annotation_workbook
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "study.zip"
+            with ZipFile(path, "w") as z:
+                z.writestr("other workbook.xlsx", b"earlier")
+                z.writestr("subdir/Compiled compared video labels prior JD and Kian.xlsx", b"compiled")
+            self.assertEqual(annotation_workbook(path).read(), b"compiled")
+
     def test_agreement_metrics_use_recorded_wob_as_reference(self):
         from recession_agreement import estimates
         actual = np.array([1, 1, 1, 0, 0], dtype=bool)

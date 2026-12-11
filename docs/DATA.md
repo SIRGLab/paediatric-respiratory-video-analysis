@@ -20,6 +20,8 @@ All five directories are ignored by Git. Leave the original source files unchang
 
 `build_manifests.py` expects one source Stata table under `respiratory_distress/`, video stems matching its `filename` field, and one video per `child_id`. The original cohort includes 332 children aged 0-59 months. Source variables used include `child_id`, `filename`, `age` (months), `sex`, `facility_code`, `respiratory_rate`, `RR_method`, and `diff_breath_observed`; exploratory context models use additional clinical fields. The script retains the source columns and adds video properties and the mapped outcome.
 
+The original loader selects the **compiled comparison workbook** when both similarly named XLSX attachments are present. Set `BREATHING_ANNOTATIONS` to the authorized attachment ZIP to select that workbook automatically, or to the compiled XLSX itself. The source file used to validate the 50 pairs has SHA-256 `ee8b9be06b54b64510161a26b7f332f5e386086bc3874409c6d4b301534b14da`.
+
 The expert workbook is a separate required input for the expert-subset analyses. It must retain the original `scoring paed` and `comparison of prior and paed` worksheet formats and cached cell values. This release does not assert that the expert workbook is included in the publicly accessible dataset. Access must be arranged with its custodian. If it is stored elsewhere, set its local path without renaming or editing the original:
 
 ```bash
