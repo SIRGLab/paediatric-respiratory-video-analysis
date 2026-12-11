@@ -238,12 +238,21 @@ def wob_report(predictions, cohort, out):
 
         def measures(tp, tn):
             fn, fp = sum(y == 1) - tp, sum(y == 0) - tn
+
+            def fraction(numerator, denominator):
+                return np.divide(
+                    numerator,
+                    denominator,
+                    out=np.full(numerator.shape, np.nan, dtype=float),
+                    where=denominator > 0,
+                )
+
             return dict(
                 sensitivity=tp / (tp + fn),
                 specificity=tn / (tn + fp),
                 balanced_accuracy=0.5 * (tp / (tp + fn) + tn / (tn + fp)),
-                ppv=tp / np.maximum(tp + fp, 1),
-                npv=tn / np.maximum(tn + fn, 1),
+                ppv=fraction(tp, tp + fp),
+                npv=fraction(tn, tn + fn),
                 accuracy=(tp + tn) / len(y),
             )
 
@@ -252,7 +261,11 @@ def wob_report(predictions, cohort, out):
         )
         boots = measures(wp @ decisions[:, y == 1].T, wn @ (1 - decisions[:, y == 0]).T)
         for metric, value in points.items():
-            lo, hi = np.quantile(boots[metric].mean(axis=1), [0.025, 0.975])
+            distribution = boots[metric].mean(axis=1)
+            valid = distribution[np.isfinite(distribution)]
+            lo, hi = (
+                np.quantile(valid, [0.025, 0.975]) if len(valid) else (np.nan, np.nan)
+            )
             metrics.append(
                 dict(
                     protocol=protocol,

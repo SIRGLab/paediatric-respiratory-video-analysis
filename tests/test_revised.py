@@ -68,3 +68,4 @@ class RevisedTests(unittest.TestCase):
         )
         self.assertEqual(point.loc["sensitivity", "estimate"], 1)
         self.assertEqual(point.loc["specificity", "estimate"], 0)
+        self.assertTrue(np.isnan(point.loc["npv", "estimate"]))
