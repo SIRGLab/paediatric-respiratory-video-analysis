@@ -18,9 +18,9 @@ import pandas as pd
 from sklearn.metrics import roc_auc_score, roc_curve
 
 INK, MUTED, RULE = "#1d2c37", "#50636d", "#cdd5d8"
-TEAL, PURPLE, RUST = "#00776e", "#644e91", "#ad4e27"
+INDIGO, PURPLE, RUST = "#424d88", "#644e91", "#ad4e27"
 SITE = {
-    1: ("Referral", "#126682", "o"),
+    1: ("Referral", "#44598c", "o"),
     2: ("Subdistrict", "#b25427", "^"),
     3: ("Community", "#755b95", "s"),
 }
@@ -174,261 +174,307 @@ def draw_pipeline(study, work, out, c, rr, predictions, tracker):
             0
         ].astype("f4")
         latent = d["sequence"].astype("f4") @ projection
-    # Each branch uses the same recording. The local motion summaries feed both
-    # models; the learned correction for RR is separate from WOB classification.
-    from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
+    from matplotlib.colors import LinearSegmentedColormap
+    from matplotlib.patches import FancyArrowPatch, FancyBboxPatch, Polygon
     from spatial_motion import motion_crop
 
-    example = rr.loc[child.name]
-    case = predictions[
-        (predictions.child_id == child.name) & (predictions.protocol == "held_site")
-    ].iloc[0]
     frame = crop_frame(study, child)
-    magnitude = motion_crop(study, work, child)
-    fig = plt.figure(figsize=(7.35, 4.95))
-    background = fig.add_axes([0, 0, 1, 1], zorder=-2)
-    background.set(xlim=(0, 1), ylim=(0, 1))
-    background.axis("off")
+    motion = motion_crop(study, work, child)
+    example = rr.loc[child.name]
+    case = (
+        predictions.query("protocol == 'held_site'")
+        .set_index("child_id")
+        .loc[child.name]
+    )
+    fig = plt.figure(figsize=(7.5, 5.35))
+    canvas = fig.add_axes([0, 0, 1, 1], zorder=-1)
+    canvas.set(xlim=(0, 1), ylim=(0, 1))
+    canvas.axis("off")
+    ink, grey = "#312d35", "#55505a"
+    copper, indigo = "#984a2d", "#483f70"
 
-    def card(x, y, width, height, fill, edge):
-        background.add_patch(
+    def label(x, y, s, size=8.4, color=ink, bold=False, **kw):
+        fig.text(
+            x,
+            y,
+            s,
+            fontsize=size,
+            color=color,
+            weight="bold" if bold else "normal",
+            va="center",
+            **kw,
+        )
+
+    def box(x, y, width, height, fill, edge, shadow=False):
+        if shadow:
+            canvas.add_patch(
+                FancyBboxPatch(
+                    (x + 0.003, y - 0.006),
+                    width,
+                    height,
+                    boxstyle="round,pad=0,rounding_size=.009",
+                    lw=0,
+                    fc="#ded9d4",
+                    alpha=0.7,
+                )
+            )
+        canvas.add_patch(
             FancyBboxPatch(
                 (x, y),
                 width,
                 height,
-                boxstyle="round,pad=0,rounding_size=0.012",
-                facecolor=fill,
-                edgecolor=edge,
-                linewidth=0.85,
+                boxstyle="round,pad=0,rounding_size=.009",
+                lw=0.65,
+                ec=edge,
+                fc=fill,
             )
         )
 
-    def arrow(points, color=MUTED):
-        for (x, y), (u, v) in zip(points[:-2], points[1:-1]):
-            background.plot(
-                [x, u], [y, v], color=color, lw=1.05, solid_capstyle="round"
-            )
-        background.add_patch(
+    def arrow(points):
+        # Every charcoal arrow has the same meaning: an input to the next step.
+        if len(points) > 2:
+            canvas.plot(*zip(*points[:-1]), lw=1.15, color=ink, solid_capstyle="round")
+        canvas.add_patch(
             FancyArrowPatch(
                 points[-2],
                 points[-1],
                 arrowstyle="-|>",
-                lw=1.05,
-                mutation_scale=8.5,
-                color=color,
+                color=ink,
+                lw=1.15,
+                mutation_scale=8,
                 shrinkA=0,
                 shrinkB=0,
             )
         )
 
-    def note(x, y, text, **kwargs):
-        fig.text(x, y, text, va="center", fontsize=kwargs.pop("size", 8.0), **kwargs)
+    def output(x, y, title, value, unit, observed, accent, tint, edge):
+        box(x, y, 0.184, 0.245, tint, edge, shadow=True)
+        label(x + 0.014, y + 0.210, title, 9.1, accent, True)
+        label(x + 0.014, y + 0.141, value, 22, accent, True)
+        label(x + 0.015, y + 0.088, unit, 8.7)
+        label(x + 0.015, y + 0.034, observed, 8.2, grey)
 
-    def bar(artist, x, y, width, label, vmin, vmax):
-        ax = axes(fig, [x, y, width, 0.009])
-        artist.set_clim(vmin, vmax)
-        scale = fig.colorbar(
-            artist, cax=ax, orientation="horizontal", ticks=[vmin, vmax]
-        )
-        scale.outline.set_visible(False)
-        scale.ax.set_xticklabels([f"{vmin:.2g}", f"{vmax:.2g}"], size=7)
-        scale.ax.tick_params(length=0, pad=1)
-        note(x + width / 2, y - 0.054, label, size=7.3, ha="center", color=MUTED)
+    # Images, spectra and encoder features are real measurements. Only the four
+    # shaded encoder stages are schematic, with their channel widths labelled.
+    label(0.023, 0.954, "A", 13, grey, True)
+    label(0.048, 0.954, "Study recording", 10.1, ink, True)
+    label(0.247, 0.954, "B", 13, copper, True)
+    label(0.274, 0.954, "Image motion", 10.1, ink, True)
+    label(0.510, 0.954, "C", 13, copper, True)
+    label(0.536, 0.954, "Breathing rhythm", 10.1, ink, True)
+    label(0.804, 0.954, "Held-out estimates", 10.1, ink, True)
 
-    left, extract, model, outcome = 0.014, 0.275, 0.550, 0.830
-    columns = [
-        (left, 0.207, "Recording"),
-        (extract, 0.216, "Feature extraction"),
-        (model, 0.226, "Model"),
-        (outcome, 0.156, "Held-out output"),
-    ]
-    for x, width, label in columns:
-        note(x, 0.965, label, size=11.5, weight="bold")
-        background.plot([x, x + width], [0.931, 0.931], color=RULE, lw=1.1)
-
-    teal_bg, teal_edge = "#f0f8f6", "#9bc9c1"
-    plum_bg, plum_edge = "#f5f2f9", "#bbb0cd"
-    card(left, 0.350, 0.207, 0.386, "#f5f7f8", "#b9c6cd")
-    card(extract, 0.563, 0.216, 0.323, teal_bg, teal_edge)
-    card(model, 0.563, 0.226, 0.323, teal_bg, teal_edge)
-    card(extract, 0.104, 0.216, 0.329, plum_bg, plum_edge)
-    card(model, 0.104, 0.226, 0.329, plum_bg, plum_edge)
-    card(outcome, 0.574, 0.156, 0.259, "#e3f3ef", teal_edge)
-    card(outcome, 0.122, 0.156, 0.266, "#ede7f4", plum_edge)
-    # A single branch supplies the optical flow and clip-encoding stages.
-    background.plot([0.221, 0.245], [0.542, 0.542], color=MUTED, lw=1.05)
-    arrow([(0.245, 0.542), (0.245, 0.725), (extract - 0.004, 0.725)])
-    arrow([(0.245, 0.542), (0.245, 0.270), (extract - 0.004, 0.270)])
-    arrow([(0.491, 0.725), (model - 0.004, 0.725)], TEAL)
-    arrow([(0.491, 0.270), (model - 0.004, 0.270)], PURPLE)
-    arrow([(0.513, 0.725), (0.513, 0.370), (model - 0.004, 0.370)], TEAL)
-    background.plot(0.513, 0.725, "o", ms=2.4, color=TEAL)
-    arrow([(0.776, 0.725), (outcome - 0.004, 0.725)], TEAL)
-    arrow([(0.776, 0.270), (outcome - 0.004, 0.270)], PURPLE)
-
-    note(left + 0.012, 0.704, "A   Clinical video", weight="bold", size=9)
-    note(left + 0.012, 0.658, "One-minute RGB video", color=MUTED)
-    photo = axes(fig, [left + 0.012, 0.453, 0.182, 0.183])
+    # A lightly offset film mount and explicit annotation are kept outside the
+    # torso crop. Neither the mount nor the dashed boundary is anatomical.
+    box(0.022, 0.716, 0.181, 0.119, "#dfd5c9", "#b8ab9e")
+    box(0.026, 0.723, 0.182, 0.118, "#f8f4ee", "#b5a898", True)
+    photo = axes(fig, [0.032, 0.730, 0.170, 0.104])
     photo.imshow(frame)
-    photo.set_axis_off()
-    # Coordinates for the displayed torso crop in the original recording.
-    photo.axhline(
-        (0.52 - 0.26) / (0.75 - 0.26) * frame.shape[0],
-        color="white",
-        ls=(0, (4, 3)),
-        lw=0.8,
-    )
-    for label, y in [("Upper", 0.73), ("Lower", 0.22)]:
+    photo.axis("off")
+    boundary = (0.52 - 0.26) / (0.75 - 0.26) * frame.shape[0]
+    photo.axhline(boundary, color="white", lw=1.3, ls=(0, (3, 2)))
+    for yy, name in [(0.75, "Upper"), (0.24, "Lower")]:
         photo.text(
-            0.97,
-            y,
-            label,
+            0.94,
+            yy,
+            name,
             transform=photo.transAxes,
             ha="right",
             va="center",
+            size=7.5,
             color="white",
-            size=7,
-            bbox=dict(facecolor="#182a33", alpha=0.74, edgecolor="none", pad=1.0),
+            bbox=dict(fc="#312622", ec="none", alpha=0.8, pad=1.2),
         )
-    note(left + 0.012, 0.418, "Torso crop at 12 s", color=MUTED)
-    note(left + 0.012, 0.381, "Two fixed bands shown", size=7.5, color=MUTED)
-
-    note(
-        extract + 0.012,
-        0.852,
-        "B   Residual optical flow",
-        weight="bold",
-        size=9,
-        color=TEAL,
+    label(0.024, 0.892, "One-minute colour video", 8.0, grey)
+    label(0.025, 0.675, "Torso crop at 12 s", 8.6, ink, True)
+    label(
+        0.025,
+        0.615,
+        "Dashes mark the boundary\nbetween measurement bands.",
+        8.1,
+        grey,
+        linespacing=1.16,
     )
-    note(extract + 0.012, 0.814, "Mean motion from 12 to 14 s", size=7.9)
-    flow = axes(fig, [extract + 0.014, 0.667, 0.189, 0.130])
-    shown = flow.imshow(magnitude, cmap="inferno", interpolation="nearest", vmin=0)
-    flow.set_axis_off()
-    maximum = float(magnitude.max())
-    bar(shown, extract + 0.034, 0.650, 0.145, "Pixels per frame interval", 0, maximum)
 
-    note(
-        model + 0.012,
-        0.852,
-        "C   Track breathing rhythm",
-        weight="bold",
-        size=9,
-        color=TEAL,
+    arrow([(0.206, 0.768), (0.239, 0.768)])
+    flow = axes(fig, [0.249, 0.726, 0.192, 0.117])
+    # Use the same physical crop and display aspect as the source image.
+    flow.imshow(motion, cmap="inferno", interpolation="nearest", vmin=0)
+    flow.axis("off")
+    label(0.248, 0.893, "Whole-frame shift removed", 8.0, grey)
+    bar = axes(fig, [0.251, 0.690, 0.186, 0.012])
+    scale = fig.colorbar(
+        flow.images[0],
+        cax=bar,
+        orientation="horizontal",
+        ticks=[0, float(motion.max())],
     )
-    spec_ax = axes(fig, [model + 0.013, 0.682, 0.198, 0.125])
-    spec_ax.pcolormesh(
+    scale.outline.set_visible(False)
+    scale.ax.set_xticklabels(["0", f"{motion.max():.2f}"], size=7.1)
+    scale.ax.tick_params(length=0, pad=1)
+    label(0.247, 0.621, "Mean displacement, 12–14 s", 8.15, ink, True)
+    label(0.247, 0.586, "Pixels per retained-frame interval", 7.5, grey)
+
+    arrow([(0.446, 0.768), (0.505, 0.768)])
+    cadence = axes(fig, [0.553, 0.694, 0.194, 0.157])
+    heat = LinearSegmentedColormap.from_list(
+        "cadence", ["#211d36", "#493059", "#91516c", "#d68865", "#f8dba5"]
+    )
+    cadence.pcolormesh(
         tp,
         tracker.GRID,
         spectrum.T,
         shading="nearest",
-        cmap="viridis",
+        cmap=heat,
         vmin=-2,
         vmax=2.7,
         rasterized=True,
     )
-    spec_ax.plot(tp, path, color=INK, lw=2.05)
-    spec_ax.plot(tp, path, color="white", lw=1.05)
-    spec_ax.set(xlim=(tp.min(), tp.max()), ylim=(10, 120))
-    spec_ax.set_axis_off()
-    for y, label in [(0.92, "120"), (0.11, "10")]:
-        spec_ax.text(
-            0.02,
-            y,
-            label,
-            transform=spec_ax.transAxes,
-            va="center",
-            size=6.5,
-            color="white",
-            bbox=dict(facecolor=INK, alpha=0.78, edgecolor="none", pad=0.6),
-        )
-    note(model + 0.012, 0.653, "Cadence (breaths/min) over time", size=7.4)
-    note(model + 0.012, 0.614, "12 tracks + tree correction", size=7.9)
-
-    note(
-        extract + 0.012,
-        0.398,
-        "D   R3D-18 encoder",
-        weight="bold",
-        size=9,
-        color=PURPLE,
+    cadence.plot(tp, path, color="#2b2330", lw=2.6)
+    cadence.plot(tp, path, color="white", lw=1.2)
+    cadence.set(
+        xlim=(tp.min(), tp.max()),
+        ylim=(10, 120),
+        yticks=[10, 60, 120],
+        xticks=[15, 30, 45],
+        xlabel="Time (s)",
     )
-    note(extract + 0.012, 0.357, "Fixed weights, 16-frame clips", size=7.9)
-    embedding = axes(fig, [extract + 0.014, 0.218, 0.189, 0.115])
+    cadence.tick_params(axis="both", labelsize=7, length=2, pad=1)
+    cadence.xaxis.label.set_size(7.3)
+    label(0.511, 0.891, "Candidate rate (breaths/min)", 8.0, grey)
+    label(0.511, 0.604, "White line tracks breathing rate", 8.1, ink, True)
+    label(0.511, 0.568, "Brighter colours show stronger rhythm", 7.5, grey)
+    label(0.511, 0.533, "12 tracks feed the rate correction", 7.65, grey)
+    arrow([(0.755, 0.768), (0.794, 0.768)])
+    output(
+        0.801,
+        0.642,
+        "Respiratory rate",
+        f"{example.ridge_corrected:.1f}",
+        "breaths/min",
+        f"Expert count: {example.actual_rr:g}",
+        copper,
+        "#f7ece2",
+        "#d7bba2",
+    )
+
+    # Paths only use the gap between the evidence and the schematic below.
+    arrow([(0.107, 0.563), (0.107, 0.455)])
+    arrow([(0.348, 0.551), (0.348, 0.486), (0.667, 0.486), (0.667, 0.432)])
+    label(0.444, 0.507, "40 local motion features", 8.0, copper, True)
+    box(0.020, 0.099, 0.468, 0.343, "#f3f1f7", "#c7c1d4")
+    label(0.033, 0.408, "D", 13, indigo, True)
+    label(0.062, 0.408, "Video encoder", 10.3, ink, True)
+    label(0.034, 0.366, "R3D-18 with fixed weights, 16-frame clips", 8.4, grey)
+
+    # Isometric glyphs depict the four successive residual stages of R3D-18.
+    for j, (width, height, channels) in enumerate(
+        [
+            (0.039, 0.089, 64),
+            (0.045, 0.079, 128),
+            (0.050, 0.070, 256),
+            (0.054, 0.059, 512),
+        ]
+    ):
+        x = 0.048 + j * 0.102
+        y = 0.273 - height / 2
+        dx = 0.015
+        dy = 0.015
+        base = ["#9588b4", "#8174a6", "#6c6095", "#594d80"][j]
+        for vertices, fill in [
+            (
+                [
+                    (x, y + height),
+                    (x + dx, y + height + dy),
+                    (x + dx + width, y + height + dy),
+                    (x + width, y + height),
+                ],
+                "#d9d4e7",
+            ),
+            (
+                [
+                    (x + width, y),
+                    (x + dx + width, y + dy),
+                    (x + dx + width, y + height + dy),
+                    (x + width, y + height),
+                ],
+                "#49405f",
+            ),
+            ([(x, y), (x + width, y), (x + width, y + height), (x, y + height)], base),
+        ]:
+            canvas.add_patch(
+                Polygon(
+                    vertices, closed=True, facecolor=fill, edgecolor="#50465f", lw=0.48
+                )
+            )
+        # Separate the two residual blocks drawn within each stage.
+        seam = x + width * 0.5
+        canvas.plot(
+            [seam, seam, seam + dx],
+            [y, y + height, y + height + dy],
+            color="#f2eef8",
+            lw=0.82,
+        )
+        label(
+            x + width / 2 + dx * 0.25,
+            0.198,
+            str(channels),
+            8.0,
+            indigo,
+            True,
+            ha="center",
+        )
+        if j < 3:
+            arrow([(x + width + dx + 0.006, 0.274), (x + 0.096, 0.274)])
+    label(0.034, 0.157, "Channels per stage, two residual blocks each", 8, grey)
+    label(0.034, 0.124, "Global pooling gives 512 values per clip", 8.1, ink, True)
+
+    arrow([(0.493, 0.27), (0.516, 0.27)])
+    box(0.523, 0.099, 0.235, 0.326, "#faf8f5", "#cecad0")
+    label(0.536, 0.391, "Combine features", 9.8, ink, True)
+    # A measured feature matrix illustrates the projection. It is coded by
+    # sign with midpoint zero, independently of the two motion colour scales.
+    act = axes(fig, [0.537, 0.294, 0.205, 0.057])
     lim = np.quantile(np.abs(latent), 0.99)
-    encoded = embedding.pcolormesh(
+    act.pcolormesh(
         time,
         np.arange(1, 65),
         latent.T,
-        cmap="PuOr_r",
         shading="nearest",
+        cmap="PuOr_r",
         vmin=-lim,
         vmax=lim,
         rasterized=True,
     )
-    embedding.set_axis_off()
-    bar(encoded, extract + 0.034, 0.193, 0.145, "Projected activation", -lim, lim)
-
-    note(
-        model + 0.012,
-        0.400,
-        "Combine video features",
-        weight="bold",
-        size=9,
-        color=PURPLE,
-    )
-    note(model + 0.012, 0.352, "40 local motion features", size=8.2, color=TEAL)
-    note(model + 0.012, 0.308, "+ 128 clip summary features", size=8.1, color=PURPLE)
-    background.plot(
-        [model + 0.012, model + 0.213], [0.274, 0.274], color=plum_edge, lw=0.7
-    )
-    note(model + 0.012, 0.232, "Standardise on training data", size=7.9)
-    note(model + 0.012, 0.185, "L2 logistic regression", weight="bold", size=8.6)
-
-    note(
-        outcome + 0.011, 0.795, "Respiratory rate", size=8.9, weight="bold", color=TEAL
-    )
-    note(
-        outcome + 0.011,
-        0.728,
-        f"{example.ridge_corrected:.1f}",
-        size=18,
-        weight="bold",
-        color=TEAL,
-    )
-    note(outcome + 0.011, 0.672, "breaths/min", size=8.6)
-    note(
-        outcome + 0.011,
-        0.612,
-        f"Expert count: {example.actual_rr:g}",
-        size=7.9,
-        color=MUTED,
-    )
-    note(
-        outcome + 0.011,
-        0.354,
-        "Difficult breathing",
-        size=8.5,
-        weight="bold",
-        color=PURPLE,
-    )
-    note(
-        outcome + 0.011,
-        0.279,
-        f"{case.direct_video:.2f}",
-        size=18,
-        weight="bold",
-        color=PURPLE,
-    )
-    note(outcome + 0.011, 0.214, "Raw video score", size=8)
+    act.axis("off")
+    label(0.536, 0.269, "64 features (rows) by clip (columns)", 7.5, grey)
+    label(0.536, 0.243, "Purple is low, gold is high", 7.5, grey)
+    label(0.536, 0.200, "128 clip summaries", 8.5, indigo, True)
+    label(0.536, 0.167, "40 motion features", 8.5, copper, True)
+    label(0.536, 0.121, "L2 logistic regression", 8.4, ink, True)
+    arrow([(0.762, 0.27), (0.794, 0.27)])
     recorded = "yes" if int(child.wob_binary) else "no"
-    note(outcome + 0.011, 0.157, "Recorded: " + recorded, size=7.9, color=MUTED)
-    fig.text(
-        left,
-        0.030,
-        "Both estimates are for the same child, with the child's facility group held out during fitting.",
-        size=8.2,
-        color=MUTED,
+    output(
+        0.801,
+        0.153,
+        "Difficult breathing",
+        f"{case.direct_video:.2f}",
+        "Raw video score",
+        f"Provider recorded: {recorded}",
+        indigo,
+        "#ece9f2",
+        "#c2bacf",
+    )
+
+    arrow([(0.023, 0.045), (0.052, 0.045)])
+    label(0.062, 0.045, "Arrows show which measurements feed each step.", 8.1, grey)
+    label(
+        0.985,
+        0.045,
+        "Same child, facility held out during fitting.",
+        8.1,
+        grey,
+        ha="right",
     )
     export(fig, out, "figure1")
     return {
@@ -535,7 +581,7 @@ def draw_rr(out, c, rr):
             tracker,
             row,
             "D",
-            color=TEAL,
+            color=INDIGO,
             markersize=4.0,
             label="Cadence tracker" if i == 0 else None,
         )
@@ -575,7 +621,7 @@ def draw_rr(out, c, rr):
         # Keep density left of the centre line and render every paired child to its right.
         for path in violin.get_paths():
             path.vertices[:, 0] = np.minimum(path.vertices[:, 0], x)
-        violin.set(facecolor="#9BCAC4", edgecolor=TEAL, linewidth=0.8, alpha=0.92)
+        violin.set(facecolor="#c4c5e0", edgecolor=INDIGO, linewidth=0.8, alpha=0.92)
         xjitter = x + rng.uniform(0.045, 0.30, size=len(values))
         for site, (_, color, marker) in SITE.items():
             mask = sites[select] == site
@@ -617,7 +663,7 @@ def draw_rr(out, c, rr):
 def roc_panel(ax, block):
     grid = np.linspace(0, 1, 401)
     for col, name, color, style in [
-        ("direct_video", "Video only", TEAL, "-"),
+        ("direct_video", "Video only", INDIGO, "-"),
         ("paper_rr_guided", "Previous model", MUTED, "--"),
         ("history_conditional", "History + video", PURPLE, "-."),
     ]:
@@ -667,7 +713,7 @@ def draw_wob(out, predictions):
     header(fig, 0.525, 0.437, "D", "Precision–recall in held-out children")
     a = axes(fig, [0.108, 0.115, 0.355, 0.269])
     child = predictions[predictions.protocol == "child"]
-    colors = [MUTED, TEAL]
+    colors = [MUTED, INDIGO]
     for col, label, style, color in zip(
         ("direct_video", "direct_calibrated"),
         ("Raw score", "Calibrated probability"),
@@ -709,7 +755,7 @@ def draw_wob(out, predictions):
     counts = np.arange(1, positives + 1)
     recall_edges = np.arange(positives + 1) / positives
     for col, name, color, style in [
-        ("direct_video", "Video only", TEAL, "-"),
+        ("direct_video", "Video only", INDIGO, "-"),
         ("paper_rr_guided", "Previous model", MUTED, "--"),
     ]:
         steps = []
@@ -950,7 +996,7 @@ def draw_cases(study, work, out, c, predictions):
         ax = axes(fig, [x + 0.055, 0.410, 0.375, 0.143])
         ax.axvspan(12, 14, linewidth=0, color="#f2e3c9")
         ax.axhline(0, lw=0.6, color=RULE)
-        ax.plot(time, upper, color=TEAL, linewidth=0.85)
+        ax.plot(time, upper, color=INDIGO, linewidth=0.85)
         ax.set(
             title="Upper-band vertical motion (px/interval)",
             xlim=(8, 20),
