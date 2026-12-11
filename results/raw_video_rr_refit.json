@@ -1,0 +1,65 @@
+{
+  "dataset_doi": "10.17632/72dd3rkttf.2",
+  "source_files_verified_by_sha256": 333,
+  "analysis": "Fresh video decoding, optical-flow extraction and three facility-held-out model fits",
+  "environment": {
+    "python": "3.8.20",
+    "numpy": "1.24.4",
+    "pandas": "2.0.3",
+    "opencv": "4.10.0.84",
+    "scikit_learn": "1.3.2"
+  },
+  "children": 332,
+  "rr_metrics": {
+    "n": 332,
+    "mae": 4.880487142358781,
+    "rmse": 8.076230760087464,
+    "pearson_r": 0.834167060285231,
+    "spearman_r": 0.8724967974376667,
+    "bland_altman_bias": -0.8954120484212255,
+    "bland_altman_lower": -16.650980789946484,
+    "bland_altman_upper": 14.860156693104035
+  },
+  "bootstrap_intervals": {
+    "mae": {
+      "estimate": 4.880487142358781,
+      "ci_low": 4.224106037500232,
+      "ci_high": 5.60580955420911
+    },
+    "rmse": {
+      "estimate": 8.076230760087464,
+      "ci_low": 6.65931696334596,
+      "ci_high": 9.60381964059477
+    },
+    "bias": {
+      "estimate": -0.8954120484212247,
+      "ci_low": -1.7736143067514742,
+      "ci_high": -0.05871912926827788
+    },
+    "loa_low": {
+      "estimate": -16.650980789946484,
+      "ci_low": -20.132336355073978,
+      "ci_high": -13.375299530406926
+    },
+    "loa_high": {
+      "estimate": 14.860156693104035,
+      "ci_low": 12.486184039435848,
+      "ci_high": 17.231783976072247
+    }
+  },
+  "reference_rr_ge60": {
+    "mae": 15.489339529582704,
+    "bias": -15.33727500722739
+  },
+  "imci_counts": {
+    "tp": 60,
+    "fn": 24,
+    "tn": 232,
+    "fp": 16
+  },
+  "paper_comparison": {
+    "command": "python tools/verify_refit.py --section rr",
+    "checks_passed": 176,
+    "checks_failed": 0
+  }
+}
