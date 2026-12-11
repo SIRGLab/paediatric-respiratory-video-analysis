@@ -48,9 +48,10 @@ def counts(rows, indices):
     }
 
 
-def main():
-    OUT.mkdir(parents=True, exist_ok=True)
-    rows = read_manifest()
+def generate(rows, out, order="study"):
+    if order not in ("study", "manifest", "historical-set"):
+        raise ValueError(f"Unknown within-fold order: {order}")
+    out.mkdir(parents=True, exist_ok=True)
     identifiers = np.array([row["child_id"] for row in rows])
     if len(set(identifiers)) != len(identifiers):
         raise ValueError("This splitter expects one manifest row per child; aggregate clips/videos first")
@@ -74,7 +75,7 @@ def main():
             "train": counts(rows, [i for i, row in enumerate(rows) if row["child_id"] not in test_ids]),
             "test": counts(rows, [i for i, row in enumerate(rows) if row["child_id"] in test_ids]),
         }
-    write_csv(OUT / "rr_leave_one_facility_out.csv", rr_rows, ["held_out_facility", "child_id", "partition"])
+    write_csv(out / "rr_leave_one_facility_out.csv", rr_rows, ["held_out_facility", "child_id", "partition"])
 
     outer_rows = []
     inner_rows = []
@@ -106,7 +107,9 @@ def main():
             # Preserve the recovered within-fold row order for the study cohort.
             # Other manifests retain their input order independently of PYTHONHASHSEED.
             ordered_train = inner_groups
-            if study_cohort:
+            if order == "historical-set":
+                ordered_train = list(train_ids)
+            elif order == "study" and study_cohort:
                 positions = saved_order["order"][f"{repeat}/{outer_fold}"]
                 if sorted(positions) != list(range(len(inner_groups))):
                     raise ValueError("Invalid within-fold training order")
@@ -131,12 +134,16 @@ def main():
                         "partition": "validation" if child_id in validation_ids else "fit",
                     })
 
-    write_csv(OUT / "wob_outer.csv", outer_rows, ["repeat", "outer_fold", "child_id", "partition"])
-    write_csv(OUT / "wob_inner.csv", inner_rows, ["repeat", "outer_fold", "inner_fold", "child_id", "partition"])
-    with (OUT / "split_summary.json").open("w", encoding="utf-8") as handle:
+    write_csv(out / "wob_outer.csv", outer_rows, ["repeat", "outer_fold", "child_id", "partition"])
+    write_csv(out / "wob_inner.csv", inner_rows, ["repeat", "outer_fold", "inner_fold", "child_id", "partition"])
+    with (out / "split_summary.json").open("w", encoding="utf-8") as handle:
         json.dump({"seed": SEED, "rr": rr_summary, "wob": wob_summary}, handle, indent=2)
         handle.write("\n")
-    print(f"Wrote RR LOFO splits and {REPEATS} x {OUTER_FOLDS}-fold nested WoB splits to {OUT}")
+    print(f"Wrote RR LOFO splits and {REPEATS} x {OUTER_FOLDS}-fold nested WoB splits to {out}")
+
+
+def main():
+    generate(read_manifest(), OUT)
 
 
 if __name__ == "__main__":

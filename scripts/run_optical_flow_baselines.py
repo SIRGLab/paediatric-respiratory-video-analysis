@@ -84,7 +84,8 @@ def write_predictions(path, rows):
         writer.writerows(rows)
 
 
-def run_rr(data, feature_columns, save_checkpoints=False):
+def run_rr(data, feature_columns, save_checkpoints=False, out=None):
+    out = OUT if out is None else out
     y = data["respiratory_rate"].to_numpy(float)
     direct_columns = [
         "chest_vertical_peak_bpm", "abdomen_vertical_peak_bpm",
@@ -105,7 +106,7 @@ def run_rr(data, feature_columns, save_checkpoints=False):
         )
         model.fit(data.loc[train, feature_columns], y[train])
         if save_checkpoints:
-            model_checkpoints.save(OUT / "checkpoints", f"facility-{facility}.joblib", model)
+            model_checkpoints.save(out / "checkpoints", f"facility-{facility}.joblib", model)
         estimate = model.predict(data.loc[test, feature_columns])
         fold_metrics[str(int(facility))] = rr_metrics(y[test], estimate)
         for child_id, actual, predicted in zip(data.loc[test, "child_id"], y[test], estimate):
@@ -115,7 +116,7 @@ def run_rr(data, feature_columns, save_checkpoints=False):
             })
     ordered = pd.DataFrame(predictions).sort_values("child_id")
     overall = rr_metrics(ordered["actual_rr"], ordered["predicted_rr"])
-    write_predictions(OUT / "rr_predictions.csv", predictions)
+    write_predictions(out / "rr_predictions.csv", predictions)
     return {"direct_spectral": direct, "lofo_random_forest": {"overall": overall, "facilities": fold_metrics}}
 
 
