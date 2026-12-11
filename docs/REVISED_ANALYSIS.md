@@ -1,6 +1,6 @@
 # Reproducing the revised clinic analysis
 
-Start with the v2.0.0 source checkout and Mendeley dataset version 2 (332 videos and the source Stata table). Place the original dataset under `respiratory_distress/`. The cohort and primary revised fits use the source dataset and publicly available R3D-18 pretrained weights. Additional historical comparator analyses involving expert annotations require the separately authorised workbook. [Input layout and source DOI](DATA.md)
+Start with the v2.0.0 source checkout and Mendeley dataset version 2 (332 videos and the source Stata table). Place the original dataset under `respiratory_distress/`. The cohort and primary revised fits use the source dataset and publicly available R3D-18 pretrained weights. [Input layout and source DOI](DATA.md)
 
 ## Environment and commands
 
@@ -11,11 +11,11 @@ python -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements.txt
 python -m pip install torch==2.4.1 torchvision==0.19.1 --index-url https://download.pytorch.org/whl/cu121
-python scripts/run_pipeline.py --stage revised --dry-run
-python scripts/run_pipeline.py --stage revised
+python scripts/run_pipeline.py --stage primary --dry-run
+python scripts/run_pipeline.py --stage primary
 ```
 
-The full workflow builds the cohort from the Stata file and video metadata, checks the hashes of all 333 source files, generates splits and runs both earlier and revised fits. R3D weights download on first use. The facility-held-out temporal comparator uses CPU training to reproduce the original facility check. The separately trained age-restricted comparators also regenerate their eligible-only folds. Run `--stage revised-refit` to repeat all revised fits when the cohort manifest, optical features, dense R3D cache, split files and three comparator prediction sets already exist. Both commands initialise a new cadence cache when needed. Keep unrelated datasets or feature settings in separate checkouts.
+The full workflow builds the cohort from the Stata file and video metadata, checks the hashes of all 333 source files, generates splits and runs both earlier and revised fits. R3D weights download on first use. The facility-held-out temporal comparator uses CPU training to reproduce the original facility check. The separately trained age-restricted comparators also regenerate their eligible-only folds. Run `--stage revised-refit` to repeat all revised fits when the cohort manifest, optical features, dense R3D cache, split files and three comparator prediction sets already exist. The `age-sensitivity` stage runs the full comparison and eligible-only refits together, so both columns use the same data preparation. Use `table1` to reproduce cohort case-mix alone. Both fit commands initialise a new cadence cache when needed. Keep unrelated datasets or feature settings in separate checkouts.
 
 | Output beneath the checkout | Contents |
 | --- | --- |
@@ -25,7 +25,7 @@ The full workflow builds the cohort from the Stata file and video metadata, chec
 | `outputs/revised/aggregates/` | Recomputed RR and WOB tables |
 | `results/revised/` | Versioned aggregate reference tables |
 
-The fit retains clinical video and child-level outputs locally. The data-free release check uses counts, weighted comparisons and consistency across tables. After a refit, the numerical check compares every field in the five primary aggregate tables to the release, allowing absolute floating-point differences up to 10⁻⁶. The command reports the first discrepancy.
+The fit retains clinical video and child-level outputs locally. The data-free release check uses counts, weighted comparisons and consistency across tables. After a refit, the numerical check compares every field in the primary aggregate tables to the release, allowing absolute floating-point differences up to 10⁻⁶. The command reports the first discrepancy.
 
 ```sh
 python tools/check_results.py
@@ -46,7 +46,9 @@ Each child contributes one held-out prediction per repeat of five-fold evaluatio
 
 For ROC AUC, average the positive–negative concordance indicators across repeats. Within-facility comparisons use only pairs from the same group. Paired differences use the earlier temporal RR-guided model on identical test children. Intervals resample children within observed facility group and outcome, 4,000 times with fixed held-out predictions and whole-child weights shared across repeats. They quantify uncertainty conditional on the three observed groups and exclude model-development and new-facility sampling variation. The full development campaign reused these children. This revision reports nominal intervals. The WOB outcome is the provider's recorded observation, present in 67 of 332 children. [AUC and paired differences](../results/revised/wob_auc.csv) · [Operating characteristics](../results/revised/wob_operating.csv) · [Calibration](../results/revised/wob_calibration.csv)
 
-A secondary analysis adds the caregiver's recorded history. The score is the mean of the observed history indicator and a conditional video probability learned only on history-positive development children. Every provider-positive child in this cohort had positive history. The timing and independence of the two clinical observations are unverified.
+Run `python scripts/revised/manuscript_tables.py` to render the seven manuscript tables from the committed aggregate CSVs without clinical data. The primary workflow runs the same table writer on its freshly generated aggregates. [Cohort case mix](../results/revised/cohort_case_mix_by_facility.csv)
+
+A secondary analysis adds the caregiver's recorded history. The score is the mean of the observed history indicator and a conditional video probability learned only on history-positive development children. Every provider-positive child in this cohort had positive history. The timing and independence of the two clinical observations are unverified. [History and conditional discrimination](../results/revised/history_context.csv)
 
 ## Manuscript figures
 

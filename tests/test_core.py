@@ -15,8 +15,6 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-import analyze_and_report as reporting
-import analyze_imci_rr as imci
 import extract_optical_flow_features as optical
 import make_splits
 import run_pipeline
@@ -33,25 +31,6 @@ class CoreTests(unittest.TestCase):
             for name in scripts:
                 self.assertTrue((ROOT / "scripts" / name).is_file(), (stage, name))
 
-    def test_imci_boundaries(self):
-        for age, cutoff in [(0, 60), (1.99, 60), (2, 50), (11.99, 50), (12, 40), (59, 40)]:
-            self.assertEqual(imci.threshold(age), cutoff)
-
-    def test_classification_counts(self):
-        frame = pd.DataFrame({
-            "reference_fast_breathing": [True, True, False, False],
-            "predicted_fast_breathing": [True, False, True, False],
-        })
-        result = imci.metrics(frame)
-        self.assertEqual(imci.classification_counts(frame), (1, 1, 1, 1))
-        self.assertEqual(result["sensitivity"], 0.5)
-        self.assertEqual(result["specificity"], 0.5)
-        self.assertEqual(result["misclassification_rate"], 0.5)
-
-    def test_empty_class_is_not_reported_as_perfect(self):
-        frame = pd.DataFrame({"reference_fast_breathing": [False], "predicted_fast_breathing": [False]})
-        self.assertTrue(np.isnan(imci.metrics(frame)["sensitivity"]))
-
     def test_known_periodic_signal(self):
         times = np.arange(750) / 12.5
         values = np.sin(2 * np.pi * 0.8 * times)
@@ -61,22 +40,6 @@ class CoreTests(unittest.TestCase):
     def test_short_signal_is_not_given_a_rate(self):
         result = optical.respiratory_spectrum([1, 2, 3], 12.5, "synthetic")
         self.assertTrue(np.isnan(result["synthetic_peak_bpm"]))
-
-    def test_primary_estimator_averages_repeat_metrics(self):
-        labels = np.array([0, 0, 1, 1])
-        probabilities = [[0.1, 0.2, 0.7, 0.9], [0.8, 0.7, 0.3, 0.1]]
-        frames, expected = [], []
-        for repeat, values in enumerate(probabilities):
-            p = np.asarray(values)
-            frames.append(pd.DataFrame({
-                "child_id": ["synthetic-a", "synthetic-b", "synthetic-c", "synthetic-d"],
-                "repeat": repeat, "actual_wob": labels,
-                "probability_wob": p, "predicted_wob": (p >= 0.5).astype(int),
-            }))
-            expected.append(reporting.classification_metrics(labels, p, p >= 0.5))
-        result = reporting.bootstrap_repeated_classification(pd.concat(frames), n=10)
-        for metric in expected[0]:
-            self.assertAlmostEqual(result[metric]["estimate"], np.mean([x[metric] for x in expected]))
 
     def test_split_separation_and_repeatability(self):
         with tempfile.TemporaryDirectory(prefix="breathing-test-") as directory:

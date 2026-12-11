@@ -32,12 +32,7 @@ jobs:
           python scripts/run_pipeline.py --stage revised --dry-run
       - name: Inspect pipeline stages
         run: |
-          python scripts/run_pipeline.py --stage prepare --dry-run
           python scripts/run_pipeline.py --stage primary --dry-run
-          python scripts/run_pipeline.py --stage extended --dry-run
-          python scripts/run_pipeline.py --stage extended-public --dry-run
-          python scripts/run_pipeline.py --stage subgroups --dry-run
-          python scripts/run_pipeline.py --stage rr --dry-run
-          python scripts/run_pipeline.py --stage recorded-outcome --dry-run
+          python scripts/run_pipeline.py --stage age-sensitivity --dry-run
           python scripts/run_pipeline.py --stage figures --dry-run
-          python scripts/run_pipeline.py --stage cases --dry-run
+          python scripts/run_pipeline.py --stage table1 --dry-run

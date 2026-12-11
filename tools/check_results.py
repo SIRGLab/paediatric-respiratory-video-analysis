@@ -7,6 +7,8 @@ from pathlib import Path
 
 RESULTS = Path(__file__).resolve().parents[1] / "results/revised"
 KEYS = {
+    "cohort_case_mix_by_facility": ("characteristic",),
+    "history_context": ("protocol","population"),
     "rr_intervals": ("cohort", "method", "metric"),
     "rr_manuscript_tables": ("stratifier", "group"),
     "wob_auc": ("protocol", "model", "comparison"),

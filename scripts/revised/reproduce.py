@@ -17,16 +17,21 @@ def commands(prepared):
     s = SCRIPTS
     r = s / "revised"
     if not prepared:
-        yield [s / "build_manifests.py", "--cohort-only"]
-        yield [s / "validate_dataset.py", "--cohort-only", "--verify-source"]
+        yield [s / "build_manifests.py"]
+        yield [s / "validate_dataset.py", "--verify-source"]
         yield [s / "make_splits.py"]
         yield [s / "extract_optical_flow_features.py"]
         yield [s / "extract_frozen_video_embeddings.py"]
         yield [s / "extract_dense_r3d18_embeddings.py"]
-        yield [s / "report_rr.py"]
+        yield [s / "run_optical_flow_baselines.py"]
         yield [s / "train_temporal_adapter.py"]
-        yield [s / "run_age_sensitivity.py", "--fit-only"]
+        yield [s / "run_age_sensitivity.py"]
         yield [r / "site_reference.py", STUDY]
+    yield [
+        s / "publication_tables.py",
+        STUDY / "data/derived/cohort_manifest.csv",
+        AGGREGATES / "cohort_case_mix_by_facility.csv",
+    ]
     yield [r / "track.py", STUDY, WORK / "track", "--traces", WORK / "traces"]
     yield [r / "fit.py", STUDY, WORK, AGGREGATES]
     yield [r / "rr_intervals.py", STUDY, WORK, AGGREGATES]
@@ -36,7 +41,15 @@ def commands(prepared):
         WORK / "rr_predictions.csv",
         AGGREGATES / "rr_manuscript_tables.csv",
     ]
+    yield [r / "history_context.py", STUDY, WORK, AGGREGATES]
     yield [STUDY / "tools/check_results.py", "--refit", AGGREGATES]
+    yield [
+        r / "manuscript_tables.py",
+        "--aggregates",
+        AGGREGATES,
+        "--output",
+        WORK / "manuscript_tables",
+    ]
 
 
 def main(prepared=False, dry_run=False):

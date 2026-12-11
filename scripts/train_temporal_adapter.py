@@ -27,7 +27,7 @@ SEED = 20260829
 # is standardised within each inner training fold, its initial MSE is about 1;
 # 0.5 keeps the auxiliary task influential without dominating weighted BCE.
 RR_LOSS_WEIGHT = 0.5
-CONDITIONS = {"temporal_wob_only": 0.0, "temporal_rr_guided": RR_LOSS_WEIGHT}
+CONDITIONS = {"temporal_rr_guided": RR_LOSS_WEIGHT}
 warnings.filterwarnings("ignore", message="enable_nested_tensor is True")
 PHYSIOLOGY_FEATURES = [
     "chest_vertical_peak_bpm", "abdomen_vertical_peak_bpm", "chest_motion_peak_bpm",

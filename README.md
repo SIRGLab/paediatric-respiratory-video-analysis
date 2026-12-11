@@ -15,19 +15,20 @@ The paired difference in child-disjoint AUC was +0.029 (95% CI −0.035 to +0.09
 
 ## Reproduce the analysis
 
-The aggregate check requires only Python's standard library.
+The aggregate check and the seven manuscript tables require only Python's standard library.
 
 ```sh
 git clone --branch v2.0.0 https://github.com/SIRGLab/paediatric-respiratory-video-analysis.git
 cd paediatric-respiratory-video-analysis
 python tools/check_results.py
+python scripts/revised/manuscript_tables.py
 ```
 
 For the raw-video analysis, obtain the custodian's version 2 study data and prepare the pinned Python and pretrained model environment. Put the source videos and Stata table under `respiratory_distress/`, then run the following command. It reconstructs the cohort, verifies the source checksums, builds the required comparator predictions, extracts the revised video features, refits the two models in all three evaluation designs and checks the aggregate tables. [Data access](docs/DATA.md) · [Complete instructions, output files and uncertainty calculations](docs/REVISED_ANALYSIS.md)
 
 ```sh
-python scripts/run_pipeline.py --stage revised
-python scripts/run_pipeline.py --stage revised-figures
+python scripts/run_pipeline.py --stage primary
+python scripts/run_pipeline.py --stage figures
 ```
 
 `python scripts/run_pipeline.py --stage revised-refit` reuses a prepared study cohort, comparator predictions and pretrained embeddings. Each pipeline can be inspected with `--dry-run`. Earlier analysis releases remain available for reproducing their respective numerical results. [v1.3.1 comparator release](https://github.com/SIRGLab/paediatric-respiratory-video-analysis/releases/tag/v1.3.1) · [Citation metadata](CITATION.cff) · [Licence](LICENSE)

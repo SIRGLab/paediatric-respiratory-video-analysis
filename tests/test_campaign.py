@@ -21,11 +21,3 @@ class CampaignTests(unittest.TestCase):
         for value in [None, "a"]:
             with self.subTest(value=value), self.assertRaises(ValueError):
                 eligible_cohort(source.assign(child_id=value))
-
-    def test_paired_sensitivity_results_align(self):
-        paired = pd.read_csv(ROOT / "results/age_sensitivity_paired.csv")
-        outcomes = pd.read_csv(ROOT / "results/age_sensitivity.csv").set_index(["analysis", "model", "metric"])
-        for row in paired.itertuples():
-            points = [outcomes.loc[(analysis, row.model, row.metric)] for analysis in ("eligible_refit", "eligible_evaluation")]
-            self.assertEqual([x.n for x in points], [row.n, row.n])
-            self.assertAlmostEqual(points[0].estimate - points[1].estimate, row.difference)

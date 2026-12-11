@@ -1,0 +1,7 @@
+protocol,population,children,positive,history_positive,positive_without_history,repeats,history_auc,history_and_video_auc,difference
+child,all,332,67,157,0,10,0.8301887,0.8617516,0.0315629
+child,history_positive,157,67,157,0,10,0.5000000,0.5929353,0.0929353
+held_site,all,332,67,157,0,1,0.8301887,0.8916925,0.0615038
+held_site,history_positive,157,67,157,0,1,0.5000000,0.6810945,0.1810945
+age_2_59,all,294,57,134,0,10,0.8375527,0.8894737,0.0519209
+age_2_59,history_positive,134,57,134,0,10,0.5000000,0.6598086,0.1598086
