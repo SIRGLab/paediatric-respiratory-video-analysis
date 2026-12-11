@@ -1,0 +1,4 @@
+-r requirements-models.txt
+# Compatibility pin for the optional VideoMAE comparison, not a recovered
+# original environment version. This optional installation needs verification.
+transformers==4.44.2

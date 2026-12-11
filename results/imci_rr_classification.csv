@@ -1,0 +1,5 @@
+age_band,threshold_breaths_per_min,n,reference_fast,tp,fn,tn,fp,sensitivity_percent,specificity_percent,misclassified_percent
+0-1 months,60,38,10,1,9,28,0,10.0,100.0,23.7
+2-11 months,50,134,45,30,15,86,3,66.7,96.6,13.4
+12-59 months,40,160,29,29,0,118,13,100.0,90.1,8.1
+All age bands,age-specific,332,84,60,24,232,16,71.4,93.5,12.0

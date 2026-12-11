@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "Please cite the versioned software release when using this code."
+type: software
+title: "Paediatric respiratory video analysis"
+authors:
+  - name: "SIRGLab contributors"
+version: 1.0.0
+date-released: 2026-12-11
+url: "https://github.com/mohsenkhadem1/paediatric-respiratory-video-analysis"
+repository-code: "https://github.com/mohsenkhadem1/paediatric-respiratory-video-analysis"
+license: MIT
+keywords:
+  - respiratory rate
+  - paediatrics
+  - video analysis
+  - global health

@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="684pt" height="313.776pt" viewBox="0 0 684 313.776" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>SIRGLab</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 313.776
+L 684 313.776
+L 684 0
+L 0 0
+z
+" style="fill: #f7fafc"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 18.36 195.696
+L 135.54 195.696
+Q 141.12 195.696 141.12 190.152
+L 141.12 126.396
+Q 141.12 120.852 135.54 120.852
+L 18.36 120.852
+Q 12.78 120.852 12.78 126.396
+L 12.78 190.152
+Q 12.78 195.696 18.36 195.696
+z
+" clip-path="url(#p39392cacd2)" style="fill: #ffffff; stroke: #233847; stroke-width: 1.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 185.76 140.256
+L 353.16 140.256
+Q 358.74 140.256 358.74 134.712
+L 358.74 79.272
+Q 358.74 73.728 353.16 73.728
+L 185.76 73.728
+Q 180.18 73.728 180.18 79.272
+L 180.18 134.712
+Q 180.18 140.256 185.76 140.256
+z
+" clip-path="url(#p39392cacd2)" style="fill: #ffffff; stroke: #176b9b; stroke-width: 1.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 185.76 251.136
+L 353.16 251.136
+Q 358.74 251.136 358.74 245.592
+L 358.74 190.152
+Q 358.74 184.608 353.16 184.608
+L 185.76 184.608
+Q 180.18 184.608 180.18 190.152
+L 180.18 245.592
+Q 180.18 251.136 185.76 251.136
+z
+" clip-path="url(#p39392cacd2)" style="fill: #ffffff; stroke: #187e74; stroke-width: 1.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 470.34 140.256
+L 651.69 140.256
+Q 657.27 140.256 657.27 134.712
+L 657.27 79.272
+Q 657.27 73.728 651.69 73.728
+L 470.34 73.728
+Q 464.76 73.728 464.76 79.272
+L 464.76 134.712
+Q 464.76 140.256 470.34 140.256
+z
+" clip-path="url(#p39392cacd2)" style="fill: #ffffff; stroke: #176b9b; stroke-width: 1.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 470.34 251.136
+L 651.69 251.136
+Q 657.27 251.136 657.27 245.592
+L 657.27 190.152
+Q 657.27 184.608 651.69 184.608
+L 470.34 184.608
+Q 464.76 184.608 464.76 190.152
+L 464.76 245.592
+Q 464.76 251.136 470.34 251.136
+z
+" clip-path="url(#p39392cacd2)" style="fill: #ffffff; stroke: #187e74; stroke-width: 1.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 142.572081 144.420937
+Q 160.093057 127.780996 176.398 112.295941
+" clip-path="url(#p39392cacd2)" style="fill: none; stroke: #176b9b; stroke-width: 1.5; stroke-linecap: round"/>
+    <path d="M 171.26477 113.861172
+L 176.398 112.295941
+L 174.570247 117.341663
+z
+" clip-path="url(#p39392cacd2)" style="fill: #176b9b; stroke: #176b9b; stroke-width: 1.5; stroke-linecap: round"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 142.516499 177.720297
+Q 160.09093 195.694906 176.492931 212.470387
+" clip-path="url(#p39392cacd2)" style="fill: none; stroke: #187e74; stroke-width: 1.5; stroke-linecap: round"/>
+    <path d="M 174.853291 207.360438
+L 176.492931 212.470387
+L 171.421188 210.716131
+z
+" clip-path="url(#p39392cacd2)" style="fill: #187e74; stroke: #187e74; stroke-width: 1.5; stroke-linecap: round"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 360.738603 105.8832
+Q 410.634605 105.8832 458.853556 105.8832
+" clip-path="url(#p39392cacd2)" style="fill: none; stroke: #176b9b; stroke-width: 1.5; stroke-linecap: round"/>
+    <path d="M 454.053556 103.4832
+L 458.853556 105.8832
+L 454.053556 108.2832
+z
+" clip-path="url(#p39392cacd2)" style="fill: #176b9b; stroke: #176b9b; stroke-width: 1.5; stroke-linecap: round"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 360.738603 217.872
+Q 410.634605 217.872 458.853556 217.872
+" clip-path="url(#p39392cacd2)" style="fill: none; stroke: #187e74; stroke-width: 1.5; stroke-linecap: round"/>
+    <path d="M 454.053556 215.472
+L 458.853556 217.872
+L 454.053556 220.272
+z
+" clip-path="url(#p39392cacd2)" style="fill: #187e74; stroke: #187e74; stroke-width: 1.5; stroke-linecap: round"/>
+   </g>
+   <g id="patch_11">
+    <path d="M 360.339516 125.928969
+Q 410.633851 163.540689 459.585149 200.148042
+" clip-path="url(#p39392cacd2)" style="fill: none; stroke: #187e74; stroke-width: 1.5; stroke-linecap: round"/>
+    <path d="M 457.178485 195.35138
+L 459.585149 200.148042
+L 454.303821 199.195376
+z
+" clip-path="url(#p39392cacd2)" style="fill: #187e74; stroke: #187e74; stroke-width: 1.5; stroke-linecap: round"/>
+   </g>
+   <g id="text_1">
+    <text style="font-weight: 700; font-size: 19px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #233847" x="18.36" y="26.604" transform="rotate(-0 18.36 26.604)">One recording, two distinct tasks</text>
+   </g>
+   <g id="text_2">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #233847" x="18.36" y="51.552" transform="rotate(-0 18.36 51.552)">Respiratory-rate measurement and assessment of the recorded difficult-breathing outcome</text>
+   </g>
+   <g id="text_3">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #233847" x="76.95" y="150.553136" transform="rotate(-0 76.95 150.553136)">Clinical video</text>
+   </g>
+   <g id="text_4">
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #233847" x="76.95" y="175.535927" transform="rotate(-0 76.95 175.535927)">Processed locally</text>
+   </g>
+   <g id="text_5">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #176b9b" x="269.46" y="100.684856" transform="rotate(-0 269.46 100.684856)">Breathing movement</text>
+   </g>
+   <g id="text_6">
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #233847" x="269.46" y="122.341247" transform="rotate(-0 269.46 122.341247)">Optical-flow measurements</text>
+   </g>
+   <g id="text_7">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #187e74" x="269.46" y="211.564856" transform="rotate(-0 269.46 211.564856)">Video features</text>
+   </g>
+   <g id="text_8">
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #233847" x="269.46" y="233.221247" transform="rotate(-0 269.46 233.221247)">Frozen R3D-18 video model</text>
+   </g>
+   <g id="text_9">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #176b9b" x="561.015" y="100.684856" transform="rotate(-0 561.015 100.684856)">Respiratory rate</text>
+   </g>
+   <g id="text_10">
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #233847" x="561.015" y="122.341247" transform="rotate(-0 561.015 122.341247)">Separate random-forest estimator</text>
+   </g>
+   <g id="text_11">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #187e74" x="561.015" y="211.564856" transform="rotate(-0 561.015 211.564856)">Recorded outcome</text>
+   </g>
+   <g id="text_12">
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #233847" x="561.015" y="233.221247" transform="rotate(-0 561.015 233.221247)">Small temporal fusion model</text>
+   </g>
+   <g id="text_13">
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #187e74" x="559.62" y="270.54" transform="rotate(-0 559.62 270.54)">Additional RR task during training</text>
+   </g>
+   <g id="text_14">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #233847" x="18.36" y="301.032" transform="rotate(-0 18.36 301.032)">Evaluation separates children used for model development from those used for testing.</text>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p39392cacd2">
+   <rect x="7.2" y="7.2" width="669.6" height="299.376"/>
+  </clipPath>
+ </defs>
+</svg>

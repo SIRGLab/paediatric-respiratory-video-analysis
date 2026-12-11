@@ -1,0 +1,41 @@
+name: Research code checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  synthetic-tests:
+    runs-on: ubuntu-22.04
+    strategy:
+      matrix:
+        python: ['3.8', '3.11']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Install analysis dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Install CPU model dependencies
+        run: python -m pip install torch==2.4.1 torchvision==0.19.1 --index-url https://download.pytorch.org/whl/cpu
+      - name: Run data-free tests
+        env:
+          PYTHONHASHSEED: '20260829'
+        run: python -m unittest discover -s tests -v
+      - name: Check aggregate results and video decoder
+        run: |
+          python tools/check_results.py
+          python scripts/run_pipeline.py --stage demo
+          python tools/build_readme_figures.py
+      - name: Inspect pipeline stages
+        run: |
+          python scripts/run_pipeline.py --stage prepare --dry-run
+          python scripts/run_pipeline.py --stage primary --dry-run
+          python scripts/run_pipeline.py --stage extended --dry-run
+          python scripts/run_pipeline.py --stage rr --dry-run
+          python scripts/run_pipeline.py --stage recorded-outcome --dry-run
+          python scripts/run_pipeline.py --stage figures --dry-run
+          python scripts/run_pipeline.py --stage cases --dry-run

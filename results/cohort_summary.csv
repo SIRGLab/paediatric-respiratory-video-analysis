@@ -1,0 +1,4 @@
+group,n,age_median,age_q1,age_q3,male_n,male_pct,rr_median,rr_q1,rr_q3,facility_1_n,facility_2_n,facility_3_n
+All children,332,10.0,3.0,30.25,195,58.73493975903615,37.0,30.0,48.0,137,92,103
+Observed WoB absent,265,10.0,4.0,32.0,155,58.490566037735846,36.5,29.0,46.5,99,87,79
+Observed WoB present,67,10.0,2.5,24.0,40,59.70149253731343,41.0,32.75,52.25,38,5,24

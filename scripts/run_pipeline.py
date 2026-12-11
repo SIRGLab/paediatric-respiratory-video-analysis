@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Run study stages locally; never download or upload participant data."""
+import argparse
+from pathlib import Path
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+STAGES = {
+    "demo": ["demo.py"],
+    "rr": [
+        "build_manifests.py", "validate_dataset.py", "extract_optical_flow_features.py",
+        "report_rr.py", "publication_tables.py",
+    ],
+    "recorded-outcome": [
+        "build_manifests.py", "validate_dataset.py", "make_splits.py",
+        "extract_optical_flow_features.py", "extract_frozen_video_embeddings.py",
+        "train_temporal_adapter.py", "report_temporal.py",
+    ],
+    "prepare": [
+        "build_manifests.py", "validate_dataset.py", "make_splits.py",
+    ],
+    "primary": [
+        "extract_optical_flow_features.py", "run_optical_flow_baselines.py",
+        "tune_optical_flow_thresholds.py", "extract_frozen_video_embeddings.py",
+        "run_frozen_encoder_baselines.py", "train_multitask_adapter.py",
+        "train_temporal_adapter.py", "run_clip_mil.py", "run_granular_baselines.py",
+        "analyze_and_report.py", "analyze_imci_rr.py", "publication_tables.py", "analyze_interrater_reliability.py",
+    ],
+    "extended": [
+        "extract_anatomical_motion_features.py", "run_torso_zone_ablations.py",
+        "extract_videomae_embeddings.py", "run_videomae_baselines.py",
+        "train_sign_guided_mil.py", "build_event_evidence_outputs.py", "analyze_extended_video_models.py",
+        "extract_dense_r3d18_embeddings.py", "run_dense_whole_video_mil.py",
+        "analyze_dense_whole_video.py", "run_context_fusion.py", "analyze_context_fusion.py",
+    ],
+    "figures": ["build_figure1_clinical_frames.py", "build_lancet_paper_assets.py"],
+    "cases": ["match_case_panels.py", "build_case_interpretability_figures.py"],
+}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--stage", choices=STAGES, required=True)
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--reference-archive", type=Path, help="Manuscript ZIP containing the original figure PDFs")
+    args = parser.parse_args()
+    if args.stage == "cases" and not args.reference_archive and not args.dry_run:
+        parser.error("--stage cases requires --reference-archive")
+    for script in STAGES[args.stage]:
+        path = ROOT / "scripts" / script
+        if not path.is_file():
+            raise FileNotFoundError(path)
+        extra = []
+        if args.stage in ("rr", "recorded-outcome") and script in ("build_manifests.py", "validate_dataset.py"):
+            extra = ["--cohort-only"]
+        if args.reference_archive and script == "match_case_panels.py":
+            extra = [str(args.reference_archive.resolve())]
+        if args.reference_archive and script == "build_figure1_clinical_frames.py":
+            extra = ["--reference-archive", str(args.reference_archive.resolve())]
+        print("Running python scripts/" + script, *extra, flush=True)
+        if not args.dry_run:
+            subprocess.run([sys.executable, str(path), *extra], cwd=ROOT, check=True)
+
+
+if __name__ == "__main__":
+    main()
