@@ -2,7 +2,7 @@
 
 Study code for *Video-based respiratory-rate estimation and assessment of work of breathing in children*. The study includes one video from each of 332 children aged 0–59 months at three healthcare settings in Bangladesh.
 
-| Outcome | Full-cohort result |
+| Outcome | Reported full-cohort result |
 | --- | --- |
 | Respiratory rate (RR), each facility held out in turn | Mean absolute error 4.88 breaths/min (95% CI 4.22–5.61) |
 | Age-specific IMCI fast breathing | Sensitivity 60/84 (71.4%), specificity 232/248 (93.5%) |
@@ -10,6 +10,8 @@ Study code for *Video-based respiratory-rate estimation and assessment of work o
 | Health-provider-recorded work of breathing (WOB) | ROC AUC 0.659 (95% CI 0.601–0.716), sensitivity 67.5%, specificity 58.0% |
 
 The optical-flow random forest estimates RR. A separate temporal classifier predicts recorded WOB from video and motion features, with RR as an auxiliary training task. Discrimination was modest and the RR model underestimated high rates. The study assessed measurement performance and did not establish clinical utility.
+
+The independent refit matched the paper’s respiratory-rate and fast-breathing results. The selected WOB model gave AUC 0.652 (95% CI 0.594–0.709). Retaining only the 30% most confident predictions gave balanced error 0.344, compared with 0.342 across all children. The paper reports a decrease from 0.335 to 0.274. Frozen VideoMAE gave AUC 0.648 compared with the reported 0.567. [Raw-video reproduction audit](docs/REPRODUCIBILITY.md#raw-video-refit-11-december-2026)
 
 ## Run from a fresh clone
 
@@ -46,10 +48,12 @@ Obtain Mendeley dataset version 2 (332 videos) separately and put FFmpeg and ffp
 
 Use `extended-public` after `primary` for the comparators that use the public cohort alone. Use `figures-public --manuscript manuscript.odt` to redraw Figure 3 with the published sign-guided comparator explicitly labelled. Run `subgroups` after `recorded-outcome` to generate the subgroup figure independently. Compare your generated outputs against the paper with `python tools/verify_refit.py`, or use `--section rr` after the RR stage. [Verification and remaining dependencies](docs/REPRODUCIBILITY.md#verification)
 
+Use `--save-checkpoints` with the primary stage and `python scripts/model_checkpoints.py` to replay its held-out RR and temporal predictions from the fitted fold models. [Local checkpoint replay](docs/REPRODUCIBILITY.md#saved-primary-models-and-held-out-predictions)
+
 Each command accepts `--dry-run` through the pipeline runner. The reference results in `results/` correspond to the full 332-child study. The 50-video annotation workbook supplies auxiliary sign targets and the separate recession-agreement method.
 
 ## Data and software citation
 
 The release distributes code and aggregate results. Videos, expert annotations, individual predictions and fitted models are held separately. [Complete source dataset, version 2](https://doi.org/10.17632/72dd3rkttf.2)
 
-Cite the version used for analysis. The software incorporates the earlier SIRGLab release under its MIT licence. [Software release v1.1.0](https://github.com/mohsenkhadem1/paediatric-respiratory-video-analysis/releases/tag/v1.1.0) · [Citation metadata](CITATION.cff) · [Earlier implementation](https://github.com/SIRGLab/paediatric-video-breathing) · [Licence](LICENSE)
+Cite the version used for analysis. The software incorporates the earlier SIRGLab release under its MIT licence. [Software release v1.2.0](https://github.com/mohsenkhadem1/paediatric-respiratory-video-analysis/releases/tag/v1.2.0) · [Citation metadata](CITATION.cff) · [Earlier implementation](https://github.com/SIRGLab/paediatric-video-breathing) · [Licence](LICENSE)

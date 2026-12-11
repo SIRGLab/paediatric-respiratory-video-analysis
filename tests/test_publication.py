@@ -35,6 +35,16 @@ class PublicationTests(unittest.TestCase):
             self.assertIn("build_manifests.py --cohort-only",output.getvalue())
             self.assertIn("validate_dataset.py --cohort-only",output.getvalue())
 
+    def test_primary_only_passes_checkpoint_option_to_the_two_primary_fitters(self):
+        output = StringIO()
+        with patch.object(sys, "argv", ["run_pipeline.py", "--stage", "primary", "--dry-run",
+                                       "--save-checkpoints"]), redirect_stdout(output):
+            run_pipeline.main()
+        self.assertEqual([line for line in output.getvalue().splitlines() if "--save-checkpoints" in line], [
+            "Running python scripts/run_optical_flow_baselines.py --save-checkpoints",
+            "Running python scripts/train_temporal_adapter.py --save-checkpoints",
+        ])
+
     def test_word_figure_route_uses_the_embedded_workflow(self):
         output = StringIO()
         with patch.object(sys, "argv", ["run_pipeline.py", "--stage", "figures",

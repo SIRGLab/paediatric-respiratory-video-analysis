@@ -61,5 +61,6 @@
     "command": "python tools/verify_refit.py --section rr",
     "checks_passed": 181,
     "checks_failed": 0
-  }
+  },
+  "figure2_png_sha256": "00c33fdd32b2e0bf1ec6db5b999ca0cf2e639f14aea3de1e19f80aef770f66cf"
 }

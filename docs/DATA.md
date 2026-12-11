@@ -4,6 +4,8 @@
 
 The source study is *Video Dataset for Respiratory Rate Counting in Children*, Mendeley Data, [version 2 (DOI 10.17632/72dd3rkttf.2)](https://doi.org/10.17632/72dd3rkttf.2). The manuscript cites version 1. Its bulk download contains 331 MP4 files and a missing-video note for one of the 332 Stata rows. Version 2 supplies all 332 recordings; the other 331 videos and the Stata table match version 2 checksums. Obtain the files directly from the custodian and check the stated licence and conditions. No dataset download is triggered by this code.
 
+After `--stage prepare`, run `python scripts/validate_dataset.py --cohort-only --verify-source` to verify the filenames and SHA-256 hashes of all 332 videos and the Stata file against the version 2 inventory. The verifier checks the files locally and prints the count.
+
 The repository does not redistribute recordings, frames, individual filenames or identifiers, clinical records, annotations, features, or child-level predictions. Keep these on an appropriately secured local research system. Do not attach them to GitHub issues or pull requests. De-identification alone does not establish permission to republish an image.
 
 ## Expected local layout
@@ -28,7 +30,13 @@ The expert workbook is a separate required input for the expert-subset analyses.
 export BREATHING_ANNOTATIONS=/authorised/local/path/annotations.xlsx
 ```
 
-PowerShell equivalent:
+To run the agreement analysis from the original attachment on Linux, after preparing the public cohort, use the ZIP directly.
+
+```sh
+BREATHING_ANNOTATIONS="$HOME/Downloads/Untitled_Message.zip" python scripts/run_pipeline.py --stage agreement
+```
+
+In PowerShell, set the workbook location with the following command.
 
 ```powershell
 $env:BREATHING_ANNOTATIONS = 'C:\authorised\local\path\annotations.xlsx'
@@ -46,4 +54,4 @@ The `prepare`, `primary`, `rr` and `recorded-outcome` stages use the public coho
 
 Keep the original child identifiers and row order locally when reproducing stored analyses. Split generation uses those rows and fixed seeds; publishing the seed does not publish the split membership. Split files and predictions contain identifiers and must not be committed. The `.gitignore` file is a safeguard, not a substitute for inspecting staged files.
 
-The release includes code and aggregate tables. The study scripts primarily save test predictions and aggregate metrics, not a packaged final clinical model.
+The release includes code and aggregate tables. The study scripts save held-out predictions and aggregate metrics. The optional `--save-checkpoints` flag retains new fold-specific primary models for local replay. [Checkpoint contents and replay](REPRODUCIBILITY.md#saved-primary-models-and-held-out-predictions)
