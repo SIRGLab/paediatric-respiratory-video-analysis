@@ -29,9 +29,10 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 python scripts/run_pipeline.py --stage demo
 python -m unittest discover -s tests -v
+python tools/build_readme_figures.py
 ```
 
-The demo creates a textured patch with a known motion frequency, encodes and decodes 800 frames, and runs the study's optical-flow extractor. The expected peak is 30 cycles/min. It runs on CPU and uses no participant recordings.
+The demo creates a textured patch with a known motion frequency, encodes and decodes 800 frames, and runs the study's optical-flow extractor. The expected peak is 30 cycles/min. It runs on CPU and uses no participant recordings. The last command rebuilds the [workflow diagram](docs/images/workflow.svg) and the [aggregate performance figure](docs/images/performance.svg) from the distributed code and summary values.
 
 ## Reproduce the study
 
