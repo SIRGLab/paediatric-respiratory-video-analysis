@@ -466,8 +466,6 @@ def draw_pipeline(study, work, out, c, rr, predictions, tracker):
         "#c2bacf",
     )
 
-    arrow([(0.023, 0.045), (0.052, 0.045)])
-    label(0.062, 0.045, "Arrows show which measurements feed each step.", 8.1, grey)
     label(
         0.985,
         0.045,
