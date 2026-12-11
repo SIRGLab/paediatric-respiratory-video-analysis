@@ -41,7 +41,7 @@ Obtain Mendeley dataset version 2 (332 videos) separately and put FFmpeg and ffp
 | Recorded WOB | `python scripts/run_pipeline.py --stage recorded-outcome` | Repeated nested cross-validation of the temporal classifier, with and without RR guidance |
 | Comparator models, calibration and subgroups | Run `prepare`, `primary`, then `extended` | Main and supplementary analyses, including clinical history, regional motion, sign guidance, VideoMAE and dense sampling |
 | Figures 1–4 | `python scripts/run_pipeline.py --stage figures --manuscript manuscript.odt` | Embedded Figure 1, regenerated Figures 2–3 and subgroup plot for section 3.4 |
-| Exploratory case illustrations | `cases` with local reference panels | The four illustrative examples described in supplement T4.3 |
+| Exploratory case illustrations | `cases` with the saved case selection or local reference panels | The four illustrative examples described in supplement T4.3 |
 | Recession agreement | `agreement` with the annotation workbook | The agreement analysis defined in the statistical methods |
 
 Use `extended-public` after `primary` for the comparators that use the public cohort alone. Use `figures-public --manuscript manuscript.odt` to redraw Figure 3 with the published sign-guided comparator explicitly labelled. Run `subgroups` after `recorded-outcome` to generate the subgroup figure independently. Compare your generated outputs against the paper with `python tools/verify_refit.py`, or use `--section rr` after the RR stage. [Verification and remaining dependencies](docs/REPRODUCIBILITY.md#verification)

@@ -60,9 +60,12 @@ def main():
     args = parser.parse_args()
     if args.paper_docx and (args.stage not in ("figures", "figures-public") or args.reference_archive):
         parser.error("--paper-docx is for the figures stage and selects the manuscript source")
-    if args.stage == "cases" and not args.reference_archive and not args.dry_run:
-        parser.error("--stage cases requires --reference-archive")
+    saved_cases = ROOT / "private/figure_cases.json"
+    if args.stage == "cases" and not (args.reference_archive or args.dry_run or saved_cases.is_file()):
+        parser.error("Restore private/figure_cases.json or supply --reference-archive to recover the four selections")
     for script in STAGES[args.stage]:
+        if script == "match_case_panels.py" and not args.reference_archive and saved_cases.is_file():
+            continue
         if args.paper_docx and script == "build_figure1_clinical_frames.py":
             continue
         path = ROOT / "scripts" / script

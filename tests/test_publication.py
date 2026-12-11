@@ -67,6 +67,21 @@ class PublicationTests(unittest.TestCase):
         self.assertNotIn("build_manifests.py", stage)
         self.assertNotIn("train_sign_guided_mil.py", stage)
 
+    def test_cases_accept_recovered_local_selection(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "private").mkdir()
+            (root / "private/figure_cases.json").write_text("{}")
+            (root / "scripts").mkdir()
+            (root / "scripts/build_case_interpretability_figures.py").touch()
+            output = StringIO()
+            with patch.object(run_pipeline, "ROOT", root), patch.object(
+                sys, "argv", ["run_pipeline.py", "--stage", "cases", "--dry-run"]
+            ), redirect_stdout(output):
+                run_pipeline.main()
+            self.assertNotIn("match_case_panels.py", output.getvalue())
+            self.assertIn("build_case_interpretability_figures.py", output.getvalue())
+
     def test_refit_check_fails_for_missing_outputs(self):
         import subprocess
         with tempfile.TemporaryDirectory() as directory:
