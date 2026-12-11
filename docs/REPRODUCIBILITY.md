@@ -1,6 +1,8 @@
-# Reproduction guide
+# Historical comparator methods for v1.3.1
 
-## Submission analysis
+The revised clinic workflow is documented in the [v2 reproduction guide](REVISED_ANALYSIS.md). The remaining sections describe release v1.3.1.
+
+## Historical submission analysis
 
 Release v1.3.1 packages the audited full-cohort fit and the post hoc sensitivity analysis excluding children aged 0–1 months. The model code, data, folds and predictions are the same as the reference run in v1.3.0. The submission uses the archived reference row order for the repeated nested folds. The selected RR-guided model has ROC AUC 0.652 (95% CI 0.594–0.709). The 294-child age-restricted refit has ROC AUC 0.666 (0.603–0.726). All seven numbered tables use the submission estimates. [Full-cohort checks](../results/submission_verification.csv) · [Sensitivity analysis](AGE_SENSITIVITY.md)
 
@@ -89,14 +91,10 @@ python tools/verify_refit.py --section subgroups
 python tools/verify_refit.py --report outputs/refit_comparison.csv
 ```
 
-The full command checks 454 submission values, bounds, counts, classifications and table fields. Compare its output with `results/submission_verification.csv`. To check the two case probabilities as well, supply `--case-caption /path/to/figure-s1-caption.txt` containing the local caption sentences beginning “For C, the mean calibrated probability was” and “For D, the probability was”. The extra two checks run locally. Both paper and run values are suppressed for cases in the CSV. `python tools/check_results.py` checks consistency within the released aggregate tables without study data. `python tools/verify_campaign.py --section age` checks the complete age sensitivity comparison against the released values.
+The full command checks 454 submission values, bounds, counts, classifications and table fields. Compare its output with `results/submission_verification.csv`. To check the two case probabilities as well, supply `--case-caption /path/to/figure-s1-caption.txt` containing the local caption sentences beginning “For C, the mean calibrated probability was” and “For D, the probability was”. The extra two checks run locally. Both paper and run values are suppressed for cases in the CSV. `python tools/check_results.py` now checks the v2 aggregate tables. `python tools/verify_campaign.py --section age` checks the complete age sensitivity comparison against the released values.
 
 A fresh extraction from all 332 version 2 videos and a facility-held-out refit passed all 181 checks in the RR section at manuscript precision. This includes all rows of Tables 1, 2 and S3, the text estimates and the IMCI intervals. The Figure 2 PNG regenerated from held-out estimates matched the embedded manuscript PNG byte for byte. Figure 1 was extracted from the manuscript. The signed error at reference RR ≥60 was −15.34 breaths/min. The source frame counts also reproduced the reported 41,816 windows (125–127 per video). The cohort table independently gave 67 of 67 recorded positives with a positive difficult-breathing history and a history-rule balanced accuracy of 0.830. [Raw-video refit](../results/raw_video_rr_refit.json)
 
 An earlier full-cohort RR refit reproduced all 332 saved predictions to within 10⁻¹² breaths/min and all four IMCI classification rows. The stored splitting configuration reproduces the 996 facility assignments, 16,600 outer-fold rows and 53,120 inner-fold rows. The numbered table files contain manuscript reference values. Running the model locally generates held-out predictions. [RR check](../results/rr_reproduction.json) · [IMCI counts](../results/imci_rr_classification.csv)
 
 The repository includes aggregate reference values for the seven numbered tables. The comparison and calibration tables contain the values and precision used in the revised manuscript. [Table 1](../results/cohort_case_mix_by_facility.csv) · [Table 2](../results/imci_rr_classification.csv) · [Table 3](../results/model_performance.csv) · [Table S1](../results/extended_video_models.csv) · [Table S2](../results/paired_auc_differences.csv) · [Table S3](../results/rr_subgroups.csv) · [Table S4](../results/calibration.csv)
-
-## Follow-up replication campaign and age restriction
-
-The earlier-draft reconstruction campaign varied the order of training records and the attention implementation of the frozen VideoMAE encoder. Its numerical targets are preserved from the earlier draft. The separate post hoc age analysis excluded children under two months before model fitting. The versioned aggregate tables can be compared directly with a fresh run using `python tools/verify_campaign.py`. [Campaign design, commands and results](REPLICATION_CAMPAIGN.md) · [Age sensitivity results](AGE_SENSITIVITY.md)

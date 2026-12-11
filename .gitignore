@@ -1,10 +1,10 @@
 # Clinical inputs and generated participant-level outputs remain local.
-/respiratory_distress/
-/private/
-/data/
-/artifacts/
-/outputs/
-/checkpoints/
+/respiratory_distress
+/private
+/data
+/artifacts
+/outputs
+/checkpoints
 *.mp4
 *.avi
 *.mov

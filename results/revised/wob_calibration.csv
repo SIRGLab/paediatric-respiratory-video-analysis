@@ -1,0 +1,7 @@
+protocol,model,children,brier,ece_10_equal_count
+child,direct_video,332,0.1530941,0.0555426
+child,direct_calibrated,332,0.1528544,0.0444763
+held_site,direct_video,332,0.1590399,0.0668425
+held_site,direct_calibrated,332,0.1606534,0.0664706
+age_2_59,direct_video,294,0.1384560,0.0517916
+age_2_59,direct_calibrated,294,0.1391218,0.0474242

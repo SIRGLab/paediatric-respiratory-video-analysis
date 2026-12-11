@@ -1,0 +1,74 @@
+"""Run the raw-video or cached revision workflow and verify the numerical release."""
+
+import argparse
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+STUDY = SCRIPTS.parent
+WORK = STUDY / "outputs/revised"
+AGGREGATES = WORK / "aggregates"
+
+
+def commands(prepared):
+    s = SCRIPTS
+    r = s / "revised"
+    if not prepared:
+        yield [s / "build_manifests.py", "--cohort-only"]
+        yield [s / "validate_dataset.py", "--cohort-only", "--verify-source"]
+        yield [s / "make_splits.py"]
+        yield [s / "extract_optical_flow_features.py"]
+        yield [s / "extract_frozen_video_embeddings.py"]
+        yield [s / "extract_dense_r3d18_embeddings.py"]
+        yield [s / "report_rr.py"]
+        yield [s / "train_temporal_adapter.py"]
+        yield [s / "run_age_sensitivity.py", "--fit-only"]
+        yield [r / "site_reference.py", STUDY]
+    yield [r / "track.py", STUDY, WORK / "track", "--traces", WORK / "traces"]
+    yield [r / "fit.py", STUDY, WORK, AGGREGATES]
+    yield [r / "rr_intervals.py", STUDY, WORK, AGGREGATES]
+    yield [
+        r / "rr_manuscript_tables.py",
+        STUDY / "data/derived/cohort_manifest.csv",
+        WORK / "rr_predictions.csv",
+        AGGREGATES / "rr_manuscript_tables.csv",
+    ]
+    yield [STUDY / "tools/check_results.py", "--refit", AGGREGATES]
+
+
+def main(prepared=False, dry_run=False):
+    env = {
+        **os.environ,
+        "OPENBLAS_NUM_THREADS": "1",
+        "OMP_NUM_THREADS": "1",
+        "MKL_NUM_THREADS": "1",
+    }
+    for cmd in commands(prepared):
+        print(
+            "Running", *(str(x).replace(str(STUDY) + "/", "") for x in cmd), flush=True
+        )
+        if not dry_run:
+            step_env = (
+                {**env, "CUDA_VISIBLE_DEVICES": ""}
+                if Path(cmd[0]).name == "site_reference.py"
+                else env
+            )
+            subprocess.run(
+                [sys.executable, *map(str, cmd)], cwd=STUDY, env=step_env, check=True
+            )
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument(
+        "--prepared",
+        action="store_true",
+        help="Reuse the derived cohort, pretrained embeddings and comparator predictions",
+    )
+    p.add_argument("--dry-run", action="store_true")
+    opts = p.parse_args()
+    main(opts.prepared, opts.dry_run)

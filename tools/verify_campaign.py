@@ -11,15 +11,12 @@ FAMILIES = {
             "age_sensitivity_counts": ["age_group", "facility"],
             "age_sensitivity_paired": ["contrast", "model", "metric"]},
     "comparators": {"age_sensitivity_comparators": ["analysis", "model", "metric"]},
-    "campaign": {"replication_campaign": ["run", "model", "metric"],
-                 "replication_campaign_ranking": ["run"],
-                 "replication_campaign_splits": ["run"],
-                 "replication_campaign_videomae_features": ["comparison"]},
+
 }
 
 
 def verify(family):
-    dirname = "replication_campaign" if family == "campaign" else "age_sensitivity"
+    dirname = "age_sensitivity"
     for name, keys in FAMILIES[family].items():
         frames = []
         for directory in (ROOT / "results", ROOT / "outputs" / dirname):

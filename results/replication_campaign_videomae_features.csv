@@ -1,2 +1,0 @@
-comparison,videos,identical_videos,elements,changed_elements,mean_absolute_difference,root_mean_squared_difference,maximum_absolute_difference
-default_vs_eager,332,0,3059712,1562443,1.68731732782e-05,4.51278340974e-05,0.0078125

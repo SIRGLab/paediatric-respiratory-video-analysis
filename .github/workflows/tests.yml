@@ -29,7 +29,7 @@ jobs:
         run: |
           python tools/check_results.py
           python scripts/run_pipeline.py --stage demo
-          python tools/build_readme_figures.py
+          python scripts/run_pipeline.py --stage revised --dry-run
       - name: Inspect pipeline stages
         run: |
           python scripts/run_pipeline.py --stage prepare --dry-run

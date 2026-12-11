@@ -29,7 +29,9 @@ STAGES = {
     ],
     "age-sensitivity": ["run_age_sensitivity.py", "report_age_paired.py"],
     "age-comparators": ["report_age_comparators.py"],
-    "replication-campaign": ["run_replication_campaign.py"],
+    "revised": ["revised/reproduce.py"],
+    "revised-refit": ["revised/reproduce.py"],
+    "revised-figures": ["revised/build_figures.py"],
     "agreement": ["build_manifests.py", "recession_agreement.py"],
     "extended": [
         "build_manifests.py",
@@ -61,7 +63,10 @@ def main():
     parser.add_argument("--reference-archive", type=Path, help="Manuscript ZIP containing the original figure PDFs")
     parser.add_argument("--paper-docx", "--manuscript", type=Path, help="Use Figure 1 embedded in a local DOCX or ODT manuscript")
     parser.add_argument("--save-checkpoints", action="store_true", help="Save the fitted primary RR and temporal fold models locally")
+    parser.add_argument("--font-dir", type=Path, help="Local Calibri directory for revised manuscript figures")
     args = parser.parse_args()
+    if args.font_dir and args.stage != "revised-figures":
+        parser.error("--font-dir applies to revised-figures")
     if args.save_checkpoints and args.stage not in ("rr", "primary", "recorded-outcome"):
         parser.error("--save-checkpoints is available for rr, primary, and recorded-outcome")
     if args.paper_docx and (args.stage not in ("figures", "figures-public") or args.reference_archive):
@@ -80,8 +85,15 @@ def main():
         extra = []
         if args.stage in ("rr", "recorded-outcome", "prepare") and script in ("build_manifests.py", "validate_dataset.py"):
             extra = ["--cohort-only"]
-        if args.stage == "replication-campaign":
-            extra = ["--all"]
+        if args.stage == "revised-figures":
+            extra = ["--study", str(ROOT), "--out", str(ROOT / "outputs/revised/figures")]
+            if args.font_dir:
+                extra += ["--font-dir", str(args.font_dir.resolve())]
+        if args.stage == "revised-refit":
+            extra = ["--prepared"]
+        if args.stage in ("revised","revised-refit") and args.dry_run:
+            subprocess.run([sys.executable, str(path), *extra, "--dry-run"], cwd=ROOT, check=True)
+            continue
         if args.stage == "subgroups":
             extra = ["--subgroups-only"]
         if args.stage == "extended-public" and script == "analyze_extended_video_models.py":

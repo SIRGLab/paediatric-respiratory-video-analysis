@@ -1,63 +1,33 @@
 # Paediatric respiratory video analysis
 
-Study code for *Video-based respiratory-rate estimation and assessment of work of breathing in children*. The study includes one video from each of 332 children aged 0–59 months at three healthcare settings in Bangladesh.
+Study software for video-based respiratory rate and provider-recorded difficult breathing in 332 children aged 0–59 months across three healthcare settings in Bangladesh. The revised analysis fits a corrected respiratory cadence tracker and a separate video classifier of recorded difficult breathing.
 
-| Outcome | Submission analysis, full cohort |
-| --- | --- |
-| Respiratory rate (RR), each facility held out in turn | Mean absolute error 4.88 breaths/min (95% CI 4.22–5.61) |
-| Age-specific IMCI fast breathing | Sensitivity 60/84 (71.4%), specificity 232/248 (93.5%) |
-| RR at reference rates ≥60 breaths/min | Mean error −15.34 breaths/min in 37 children |
-| Health-provider-recorded work of breathing (WOB) | ROC AUC 0.652 (95% CI 0.594–0.709), sensitivity 68.7%, specificity 55.1% |
+| Outcome | Revised model | Earlier model on the same children |
+| --- | ---: | ---: |
+| Facility-held-out RR mean absolute error, breaths/min | 2.57 (95% CI 2.20–2.99) | 4.88 |
+| Fast-breathing sensitivity | 74/84 (88.1%) | 60/84 (71.4%) |
+| Fast-breathing specificity | 240/248 (96.8%) | 232/248 (93.5%) |
+| Recorded difficult breathing, repeated child-disjoint AUC | 0.681 (0.618–0.743) | 0.652 |
+| Recorded difficult breathing, facility-held-out AUC | 0.641 (0.569–0.707) | 0.378 |
+| Recorded difficult breathing, pairs from the same held-out facility | 0.684 (0.607–0.754) | 0.524 |
 
-The optical-flow random forest estimates RR. A separate temporal classifier predicts recorded WOB from video and motion features, with RR as an auxiliary training task. Discrimination was modest and the RR model underestimated high rates. The study assessed measurement performance and did not establish clinical utility.
+The paired difference in child-disjoint AUC was +0.029 (95% CI −0.035 to +0.091). Excluding ages 0–1 months before fitting left 294 children. Their RR mean absolute error was 2.52 breaths/min and their child-disjoint WOB AUC was 0.732. These analyses reuse the original study cohort. Intervals describe sampling of children within the observed facility groups. [RR estimates and paired intervals](results/revised/rr_intervals.csv) · [WOB estimates and paired intervals](results/revised/wob_auc.csv) · [Sensitivity, specificity and average precision](results/revised/wob_operating.csv)
 
-The selected model had balanced error 0.342 across all children and 0.344 among the 30% most confident predictions. Frozen VideoMAE had AUC 0.648. The seven numbered reference tables and the verification command use the same full-cohort analysis. [Submission verification](results/submission_verification.csv) · [Run instructions](docs/REPRODUCIBILITY.md)
+## Reproduce the analysis
 
-In the post hoc analysis excluding children aged 0–1 months before fitting, 294 children remained. RR mean absolute error was 4.37 breaths/min (95% CI 3.78–5.04) and RR-guided WOB AUC was 0.666 (0.603–0.726). [Age sensitivity analysis](docs/AGE_SENSITIVITY.md)
-
-## Run from a fresh clone
+The aggregate check requires only Python's standard library.
 
 ```sh
-git clone --branch v1.3.1 https://github.com/SIRGLab/paediatric-respiratory-video-analysis.git
+git clone --branch v2.0.0 https://github.com/SIRGLab/paediatric-respiratory-video-analysis.git
 cd paediatric-respiratory-video-analysis
 python tools/check_results.py
 ```
 
-The aggregate check uses the Python standard library. The synthetic video example exercises the study’s motion extractor at a known frequency of 30 cycles/min.
+For the raw-video analysis, obtain the custodian's version 2 study data and prepare the pinned Python and pretrained model environment. Put the source videos and Stata table under `respiratory_distress/`, then run the following command. It reconstructs the cohort, verifies the source checksums, builds the required comparator predictions, extracts the revised video features, refits the two models in all three evaluation designs and checks the aggregate tables. [Data access](docs/DATA.md) · [Complete instructions, output files and uncertainty calculations](docs/REVISED_ANALYSIS.md)
 
 ```sh
-python -m venv .venv
-# Linux or macOS
-source .venv/bin/activate
-# Windows PowerShell uses .\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-python scripts/run_pipeline.py --stage demo
-python -m unittest discover -s tests -v
+python scripts/run_pipeline.py --stage revised
+python scripts/run_pipeline.py --stage revised-figures
 ```
 
-## Reproduce the study
-
-Obtain Mendeley dataset version 2 (332 videos) separately and put FFmpeg and ffprobe on the system path. Python 3.8.10 with the pinned study packages reproduces the original RR fits. The neural analyses additionally require the model packages and pretrained encoder weights. [Data and input layout](docs/DATA.md) · [Environment and reproduction guide](docs/REPRODUCIBILITY.md)
-
-| Analysis | Command or stage | Output |
-| --- | --- | --- |
-| RR and IMCI thresholds | `python scripts/run_pipeline.py --stage rr` | Held-out RR predictions, bootstrap intervals, Figure 2 and Tables 1–2 |
-| Sensitivity excluding ages 0–1 months | `python scripts/run_pipeline.py --stage age-sensitivity` after the primary stage | Refits, eligible-only evaluation and paired differences |
-| Replication campaign | `python scripts/run_pipeline.py --stage replication-campaign` after the full-cohort primary and frozen VideoMAE fits | All fixed row orders, optical comparators, attention comparison and ranking |
-| Recorded WOB | `python scripts/run_pipeline.py --stage recorded-outcome` | Repeated nested cross-validation of the temporal classifier, with and without RR guidance |
-| Comparator models, calibration and subgroups | Run `prepare`, `primary`, then `extended` | Main and supplementary analyses, including clinical history, regional motion, sign guidance, VideoMAE and dense sampling |
-| Figures 1–4 | `python scripts/run_pipeline.py --stage figures --manuscript manuscript.odt` | Embedded Figure 1, regenerated Figures 2–3 and subgroup plot for section 3.4 |
-| Exploratory case illustrations | `cases` with the saved case selection or local reference panels | The four illustrative examples described in supplement T4.3 |
-| Recession agreement | `agreement` with the annotation workbook | The agreement analysis defined in the statistical methods |
-
-Use `extended-public` after `primary` for the comparators that use the public cohort alone. Use `figures-public --manuscript manuscript.odt` to redraw Figure 3 with the released sign-guided comparator explicitly labelled. Run `subgroups` after `recorded-outcome` to generate the subgroup figure independently. Compare your generated outputs against the paper with `python tools/verify_refit.py`, or use `--section rr` after the RR stage. [Verification and remaining dependencies](docs/REPRODUCIBILITY.md#verification)
-
-Use `--save-checkpoints` with the primary stage and `python scripts/model_checkpoints.py` to replay its held-out RR and temporal predictions from the fitted fold models. [Local checkpoint replay](docs/REPRODUCIBILITY.md#saved-primary-models-and-held-out-predictions)
-
-Each command accepts `--dry-run` through the pipeline runner. The reference results in `results/` correspond to the full 332-child study. The 50-video annotation workbook supplies auxiliary sign targets and the separate recession-agreement method.
-
-## Data and software citation
-
-The release distributes code and aggregate results. Videos, expert annotations, individual predictions and fitted models are held separately. [Complete source dataset, version 2](https://doi.org/10.17632/72dd3rkttf.2)
-
-Cite the version used for analysis. The software incorporates the earlier SIRGLab release under its MIT licence. [Software release v1.3.1](https://github.com/SIRGLab/paediatric-respiratory-video-analysis/releases/tag/v1.3.1) · [Citation metadata](CITATION.cff) · [Earlier implementation](https://github.com/SIRGLab/paediatric-video-breathing) · [Licence](LICENSE)
+`python scripts/run_pipeline.py --stage revised-refit` reuses a prepared study cohort, comparator predictions and pretrained embeddings. Each pipeline can be inspected with `--dry-run`. Earlier analysis releases remain available for reproducing their respective numerical results. [v1.3.1 comparator release](https://github.com/SIRGLab/paediatric-respiratory-video-analysis/releases/tag/v1.3.1) · [Citation metadata](CITATION.cff) · [Licence](LICENSE)
