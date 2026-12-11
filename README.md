@@ -13,6 +13,8 @@ The optical-flow random forest estimates RR. A separate temporal classifier pred
 
 The independent refit matched the paper’s respiratory-rate and fast-breathing results. The selected WOB model gave AUC 0.652 (95% CI 0.594–0.709). Retaining only the 30% most confident predictions gave balanced error 0.344, compared with 0.342 across all children. The paper reports a decrease from 0.335 to 0.274. Frozen VideoMAE gave AUC 0.648 compared with the reported 0.567. [Raw-video reproduction audit](docs/REPRODUCIBILITY.md#raw-video-refit-11-december-2026)
 
+The age-restricted refit excluded 38 children aged 0–1 months before training and evaluation. Among the remaining 294 children, RR mean absolute error was 4.37 breaths/min (95% CI 3.78–5.04) and RR-guided WOB AUC was 0.666 (0.603–0.726). Across the full-cohort replication campaign, the closest training-row order gave RR-guided AUC 0.655 and sensitivity 67.5%. [Age sensitivity analysis](docs/AGE_SENSITIVITY.md) · [Campaign methods and all runs](docs/REPLICATION_CAMPAIGN.md)
+
 ## Run from a fresh clone
 
 ```sh
@@ -40,6 +42,8 @@ Obtain Mendeley dataset version 2 (332 videos) separately and put FFmpeg and ffp
 | Analysis | Command or stage | Output |
 | --- | --- | --- |
 | RR and IMCI thresholds | `python scripts/run_pipeline.py --stage rr` | Held-out RR predictions, bootstrap intervals, Figure 2 and Tables 1–2 |
+| Sensitivity excluding ages 0–1 months | `python scripts/run_pipeline.py --stage age-sensitivity` after the primary stage | Refits, eligible-only evaluation and paired differences |
+| Replication campaign | `python scripts/run_pipeline.py --stage replication-campaign` after the full-cohort primary and frozen VideoMAE fits | All fixed row orders, optical comparators, attention comparison and ranking |
 | Recorded WOB | `python scripts/run_pipeline.py --stage recorded-outcome` | Repeated nested cross-validation of the temporal classifier, with and without RR guidance |
 | Comparator models, calibration and subgroups | Run `prepare`, `primary`, then `extended` | Main and supplementary analyses, including clinical history, regional motion, sign guidance, VideoMAE and dense sampling |
 | Figures 1–4 | `python scripts/run_pipeline.py --stage figures --manuscript manuscript.odt` | Embedded Figure 1, regenerated Figures 2–3 and subgroup plot for section 3.4 |
@@ -56,4 +60,4 @@ Each command accepts `--dry-run` through the pipeline runner. The reference resu
 
 The release distributes code and aggregate results. Videos, expert annotations, individual predictions and fitted models are held separately. [Complete source dataset, version 2](https://doi.org/10.17632/72dd3rkttf.2)
 
-Cite the version used for analysis. The software incorporates the earlier SIRGLab release under its MIT licence. [Software release v1.2.0](https://github.com/mohsenkhadem1/paediatric-respiratory-video-analysis/releases/tag/v1.2.0) · [Citation metadata](CITATION.cff) · [Earlier implementation](https://github.com/SIRGLab/paediatric-video-breathing) · [Licence](LICENSE)
+Cite the version used for analysis. The software incorporates the earlier SIRGLab release under its MIT licence. [Software release v1.3.0](https://github.com/mohsenkhadem1/paediatric-respiratory-video-analysis/releases/tag/v1.3.0) · [Citation metadata](CITATION.cff) · [Earlier implementation](https://github.com/SIRGLab/paediatric-video-breathing) · [Licence](LICENSE)

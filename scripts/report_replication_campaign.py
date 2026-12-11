@@ -1,5 +1,6 @@
 """Compare all fixed campaign runs with the published aggregate endpoints."""
 import argparse
+import hashlib
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
@@ -10,7 +11,7 @@ import analyze_and_report as stats
 from analyze_extended_video_models import paired_auc
 from report_age_sensitivity import load
 from report_temporal import validate_predictions
-from run_replication_campaign import ORDERS, OUT, ROOT
+from run_replication_campaign import ORDERS, OUT, ROOT, compare_membership
 
 RUNS = ("reference", *ORDERS, "videomae-default", "videomae-eager")
 TEMPORAL = {"temporal_wob_only": "Temporal classifier-only", "temporal_rr_guided": "Temporal RR-guided"}
@@ -128,6 +129,48 @@ def ranking(rows):
     return pd.DataFrame(ranks).sort_values("mean_absolute_difference").reset_index(drop=True)
 
 
+def split_fingerprints():
+    rows = []
+    for run in ("reference", *ORDERS):
+        derived = ROOT / "data/derived" if run == "reference" else OUT / run / "derived"
+        if run != "reference":
+            compare_membership(derived)
+        row = {"run": run}
+        for name in ("wob_outer", "wob_inner"):
+            data = (derived / "splits" / (name+".csv")).read_bytes()
+            row[name+"_sha256"] = hashlib.sha256(data).hexdigest()
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def videomae_feature_difference():
+    baseline = ROOT / "artifacts/features/videomae_base_v1"
+    eager = OUT / "videomae-eager/features"
+    names = {p.name for p in baseline.glob("*.npz")}
+    expected = {str(child) + ".npz" for child in load(ROOT / "data/derived/cohort_manifest.csv").child_id}
+    if names != expected or names != {p.name for p in eager.glob("*.npz")}:
+        raise ValueError("Both attention implementations must cover all source videos")
+    elements = changed = identical_videos = 0
+    absolute_sum = squared_sum = largest = 0.0
+    for name in sorted(names):
+        with np.load(baseline / name) as left, np.load(eager / name) as right:
+            a, b = left["sequence"], right["sequence"]
+            if a.shape != (12, 768) or b.shape != a.shape:
+                raise ValueError("Expected twelve 768-dimensional embeddings per source video")
+            diff = np.abs(a.astype(np.float64) - b.astype(np.float64))
+        if not np.isfinite(diff).all():
+            raise ValueError("Nonfinite embedding difference")
+        elements += diff.size
+        changed += np.count_nonzero(diff)
+        identical_videos += int(not np.any(diff))
+        absolute_sum += diff.sum()
+        squared_sum += np.square(diff).sum()
+        largest = max(largest, diff.max())
+    return pd.DataFrame([dict(comparison="default_vs_eager", videos=len(names), identical_videos=identical_videos,
+                              elements=elements, changed_elements=changed, mean_absolute_difference=absolute_sum/elements,
+                              root_mean_squared_difference=np.sqrt(squared_sum/elements), maximum_absolute_difference=largest)])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run", choices=RUNS)
@@ -142,6 +185,9 @@ def main():
             list(pool.map(compare, RUNS))
     rows = pd.concat([pd.read_csv(OUT / (r+"-comparison.csv")) for r in RUNS], ignore_index=True)
     rows.to_csv(OUT / "replication_campaign.csv", index=False, float_format="%.12g")
+    videomae_feature_difference().to_csv(OUT / "replication_campaign_videomae_features.csv",
+                                        index=False, float_format="%.12g")
+    split_fingerprints().to_csv(OUT / "replication_campaign_splits.csv", index=False)
     ranking(rows).to_csv(OUT / "replication_campaign_ranking.csv", index=False, float_format="%.12g")
 
 
