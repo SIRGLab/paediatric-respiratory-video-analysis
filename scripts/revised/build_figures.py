@@ -767,7 +767,7 @@ def roc_panel(ax, block):
     grid = np.linspace(0, 1, 401)
     for col, name, color, style in [
         ("direct_video", "Video only", INDIGO, "-"),
-        ("paper_rr_guided", "Previous model", MUTED, "--"),
+        ("paper_rr_guided", "Temporal reference", MUTED, "--"),
         ("history_conditional", "History + video", PURPLE, "-."),
     ]:
         curves, aucs = [], []
@@ -802,7 +802,8 @@ def roc_panel(ax, block):
     )
 
 
-def draw_wob(out, predictions, auc):
+def draw_wob(out, predictions, auc, child_ids):
+    from paired import ece
     from matplotlib.transforms import blended_transform_factory
     from sklearn.metrics import average_precision_score, precision_recall_curve
 
@@ -826,13 +827,10 @@ def draw_wob(out, predictions, auc):
     ):
         pts = []
         for _, g in child.groupby("repeat"):
-            groups = np.array_split(np.argsort(g[col].to_numpy(), kind="stable"), 10)
-            pts.append(
-                [
-                    [g[col].iloc[idx].mean(), g.actual_wob.iloc[idx].mean()]
-                    for idx in groups
-                ]
-            )
+            # Use the same child order and rank bins as the reported ECE, including ties.
+            ordered = g.set_index("child_id").loc[child_ids]
+            _, bins = ece(ordered.actual_wob.to_numpy(), ordered[col].to_numpy())
+            pts.append(bins[["predicted", "observed"]].to_numpy())
         avg = np.mean(pts, axis=0)
         a.plot(
             avg[:, 0],
@@ -860,7 +858,7 @@ def draw_wob(out, predictions, auc):
     recall_edges = np.arange(positives + 1) / positives
     for col, name, color, style in [
         ("direct_video", "Video only", INDIGO, "-"),
-        ("paper_rr_guided", "Previous model", MUTED, "--"),
+        ("paper_rr_guided", "Temporal reference", MUTED, "--"),
     ]:
         steps = []
         for _, part in child.groupby("repeat"):
@@ -1277,7 +1275,7 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
     report = draw_pipeline(args.study, work, args.out, c, rr, preds, tracker)
     draw_rr(args.out, c, rr)
-    draw_wob(args.out, preds, read(work / "aggregates/wob_auc.csv"))
+    draw_wob(args.out, preds, read(work / "aggregates/wob_auc.csv"), c.index)
     draw_groups(args.out, c, preds)
     report["illustrative_cases"] = draw_cases(args.study, work, args.out, c, preds)
     (args.out / "figure_checks.json").write_text(json.dumps(report, indent=2) + "\n")

@@ -12,24 +12,10 @@ from sklearn.metrics import average_precision_score
 
 from motion import video_design, head
 from rates import track_design, fit_correction
-from paired import stats, bootstrap_weights
+from paired import stats, bootstrap_weights, ece
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from train_temporal_adapter import threshold, fit_calibrator, calibrate
-
-
-def ece(y, p, bins=10):
-    data = pd.DataFrame({"y": y, "p": p}).sort_values("p")
-    data["bin"] = pd.qcut(np.arange(len(data)), q=bins, labels=False)
-    grouped = (
-        data.groupby("bin")
-        .agg(n=("y", "size"), observed=("y", "mean"), predicted=("p", "mean"))
-        .reset_index()
-    )
-    value = float(
-        np.sum(grouped.n / len(data) * np.abs(grouped.observed - grouped.predicted))
-    )
-    return value, grouped
 
 
 def read(path):

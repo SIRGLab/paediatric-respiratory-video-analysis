@@ -148,8 +148,8 @@ def write_tables(source, output):
         ("age_2to59", "age_2_59", "2–59"),
     ]:
         for model, name, wob in [
-            ("ridge_corrected", "updated", "direct_video"),
-            ("paper_forest", "reference", "paper_rr_guided"),
+            ("ridge_corrected", "study models", "direct_video"),
+            ("paper_forest", "reference models", "paper_rr_guided"),
         ]:
             m = rates[cohort, model, "mae"]
             t.append(

@@ -1,6 +1,21 @@
-"""Facility- and outcome-stratified paired bootstrap of child-level AUC."""
+"""Child-level AUC comparisons and probability calibration summaries."""
 
 import numpy as np
+import pandas as pd
+
+
+def ece(y, p, bins=10):
+    data = pd.DataFrame({"y": y, "p": p}).sort_values("p")
+    data["bin"] = pd.qcut(np.arange(len(data)), q=bins, labels=False)
+    grouped = (
+        data.groupby("bin")
+        .agg(n=("y", "size"), observed=("y", "mean"), predicted=("p", "mean"))
+        .reset_index()
+    )
+    value = float(
+        np.sum(grouped.n / len(data) * np.abs(grouped.observed - grouped.predicted))
+    )
+    return value, grouped
 
 
 def ranked_pairs(predictions, y):
