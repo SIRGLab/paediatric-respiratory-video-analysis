@@ -14,10 +14,19 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/"scripts"))
 import build_lancet_paper_assets as plots
 import run_pipeline
+import make_splits
 from report_temporal import validate_predictions
 
 
 class PublicationTests(unittest.TestCase):
+    def test_saved_order_is_a_permutation_for_each_training_partition(self):
+        import json
+        order = json.loads(make_splits.STUDY_ORDER.read_text())["order"]
+        self.assertEqual(set(order), {f"{r}/{f}" for r in range(10) for f in range(5)})
+        for positions in order.values():
+            self.assertIn(len(positions), (265,266))
+            self.assertEqual(sorted(positions),list(range(len(positions))))
+
     def test_public_dataset_routes_skip_the_expert_workbook(self):
         for stage in ("rr","recorded-outcome"):
             output = StringIO()

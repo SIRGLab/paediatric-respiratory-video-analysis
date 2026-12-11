@@ -18,6 +18,8 @@ The expert-subset models use ten repeats of four outer folds with three inner fo
 
 ## Full analysis and figures
 
+The original splitter wrote inner-fold rows in Python set iteration order. This release stores the recovered row permutation as positions within each outer training fold. A cohort-level checksum selects the study permutations. Other manifests use their own row order. This preserves training batch order across interpreter restarts. The configuration contains no child identifiers or outcomes. [Within-fold order](../config/inner-training-order.json)
+
 Run the following commands from the repository root after preparing the inputs described in [Data access and definitions](DATA.md).
 
 ```sh

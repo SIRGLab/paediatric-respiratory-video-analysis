@@ -2,6 +2,7 @@
 """Create deterministic leakage-safe RR and WoB split assignments."""
 
 import csv
+import hashlib
 import json
 from collections import Counter
 from pathlib import Path
@@ -17,6 +18,12 @@ SEED = 20260829
 OUTER_FOLDS = 5
 INNER_FOLDS = 4
 REPEATS = 10
+STUDY_ORDER = ROOT / "config" / "inner-training-order.json"
+
+
+def cohort_digest(rows):
+    keys = [[r["child_id"], str(r["wob_binary"])] for r in rows]
+    return hashlib.sha256(json.dumps(keys, separators=(",", ":")).encode()).hexdigest()
 
 
 def read_manifest():
@@ -48,6 +55,8 @@ def main():
     if len(set(identifiers)) != len(identifiers):
         raise ValueError("This splitter expects one manifest row per child; aggregate clips/videos first")
     labels = np.array([int(row["wob_binary"]) for row in rows])
+    saved_order = json.loads(STUDY_ORDER.read_text(encoding="utf-8"))
+    study_cohort = saved_order["cohort_sha256"] == cohort_digest(rows)
     groups = identifiers.copy()
     dummy = np.zeros(len(rows))
 
@@ -94,6 +103,14 @@ def main():
 
             inner_labels = labels[train_index]
             inner_groups = groups[train_index]
+            # Preserve the recovered within-fold row order for the study cohort.
+            # Other manifests retain their input order independently of PYTHONHASHSEED.
+            ordered_train = inner_groups
+            if study_cohort:
+                positions = saved_order["order"][f"{repeat}/{outer_fold}"]
+                if sorted(positions) != list(range(len(inner_groups))):
+                    raise ValueError("Invalid within-fold training order")
+                ordered_train = inner_groups[positions]
             inner_dummy = np.zeros(len(train_index))
             inner = StratifiedKFold(
                 n_splits=INNER_FOLDS,
@@ -105,7 +122,7 @@ def main():
                 validation_ids = set(inner_groups[validation_local])
                 if fit_ids & validation_ids or test_ids & (fit_ids | validation_ids):
                     raise AssertionError("Child leakage in nested split")
-                for child_id in train_ids:
+                for child_id in ordered_train:
                     inner_rows.append({
                         "repeat": repeat,
                         "outer_fold": outer_fold,
