@@ -174,106 +174,189 @@ def draw_pipeline(study, work, out, c, rr, predictions, tracker):
             0
         ].astype("f4")
         latent = d["sequence"].astype("f4") @ projection
+    # Each branch uses the same recording. The local motion summaries feed both
+    # models; the learned correction for RR is separate from WOB classification.
+    from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
+    from spatial_motion import motion_crop
+
     example = rr.loc[child.name]
-    fig = plt.figure(figsize=(7.0, 5.55))
-    x1, x2 = 0.032, 0.530
-    header(fig, x1, 0.964, "A", "Study recording")
-    header(fig, x2, 0.964, "B", "Camera-corrected movement")
-    a = axes(fig, [0.033, 0.676, 0.456, 0.251])
+    case = predictions[
+        (predictions.child_id == child.name) & (predictions.protocol == "held_site")
+    ].iloc[0]
     frame = crop_frame(study, child)
-    a.imshow(frame)
-    a.axis("off")
-    # The upper/lower profiles are rectangular bands in the full, uncropped frame.
-    # Their shared boundary falls at 52% of full-frame height.
-    boundary = (0.52 - 0.26) / (0.75 - 0.26)
-    a.axhline(
-        boundary * frame.shape[0], color="white", ls=(0, (4, 3)), lw=0.9, alpha=0.9
+    magnitude = motion_crop(study, work, child)
+    fig = plt.figure(figsize=(7.35, 4.95))
+    background = fig.add_axes([0, 0, 1, 1], zorder=-2)
+    background.set(xlim=(0, 1), ylim=(0, 1))
+    background.axis("off")
+
+    def card(x, y, width, height, fill, edge):
+        background.add_patch(
+            FancyBboxPatch(
+                (x, y),
+                width,
+                height,
+                boxstyle="round,pad=0,rounding_size=0.012",
+                facecolor=fill,
+                edgecolor=edge,
+                linewidth=0.85,
+            )
+        )
+
+    def arrow(points, color=MUTED):
+        for (x, y), (u, v) in zip(points[:-2], points[1:-1]):
+            background.plot(
+                [x, u], [y, v], color=color, lw=1.05, solid_capstyle="round"
+            )
+        background.add_patch(
+            FancyArrowPatch(
+                points[-2],
+                points[-1],
+                arrowstyle="-|>",
+                lw=1.05,
+                mutation_scale=8.5,
+                color=color,
+                shrinkA=0,
+                shrinkB=0,
+            )
+        )
+
+    def note(x, y, text, **kwargs):
+        fig.text(x, y, text, va="center", fontsize=kwargs.pop("size", 8.0), **kwargs)
+
+    def bar(artist, x, y, width, label, vmin, vmax):
+        ax = axes(fig, [x, y, width, 0.009])
+        artist.set_clim(vmin, vmax)
+        scale = fig.colorbar(
+            artist, cax=ax, orientation="horizontal", ticks=[vmin, vmax]
+        )
+        scale.outline.set_visible(False)
+        scale.ax.set_xticklabels([f"{vmin:.2g}", f"{vmax:.2g}"], size=7)
+        scale.ax.tick_params(length=0, pad=1)
+        note(x + width / 2, y - 0.054, label, size=7.3, ha="center", color=MUTED)
+
+    left, extract, model, outcome = 0.014, 0.275, 0.550, 0.830
+    columns = [
+        (left, 0.207, "Recording"),
+        (extract, 0.216, "Feature extraction"),
+        (model, 0.226, "Model"),
+        (outcome, 0.156, "Held-out output"),
+    ]
+    for x, width, label in columns:
+        note(x, 0.965, label, size=11.5, weight="bold")
+        background.plot([x, x + width], [0.931, 0.931], color=RULE, lw=1.1)
+
+    teal_bg, teal_edge = "#f0f8f6", "#9bc9c1"
+    plum_bg, plum_edge = "#f5f2f9", "#bbb0cd"
+    card(left, 0.350, 0.207, 0.386, "#f5f7f8", "#b9c6cd")
+    card(extract, 0.563, 0.216, 0.323, teal_bg, teal_edge)
+    card(model, 0.563, 0.226, 0.323, teal_bg, teal_edge)
+    card(extract, 0.104, 0.216, 0.329, plum_bg, plum_edge)
+    card(model, 0.104, 0.226, 0.329, plum_bg, plum_edge)
+    card(outcome, 0.574, 0.156, 0.259, "#e3f3ef", teal_edge)
+    card(outcome, 0.122, 0.156, 0.266, "#ede7f4", plum_edge)
+    # A single branch supplies the optical flow and clip-encoding stages.
+    background.plot([0.221, 0.245], [0.542, 0.542], color=MUTED, lw=1.05)
+    arrow([(0.245, 0.542), (0.245, 0.725), (extract - 0.004, 0.725)])
+    arrow([(0.245, 0.542), (0.245, 0.270), (extract - 0.004, 0.270)])
+    arrow([(0.491, 0.725), (model - 0.004, 0.725)], TEAL)
+    arrow([(0.491, 0.270), (model - 0.004, 0.270)], PURPLE)
+    arrow([(0.513, 0.725), (0.513, 0.370), (model - 0.004, 0.370)], TEAL)
+    background.plot(0.513, 0.725, "o", ms=2.4, color=TEAL)
+    arrow([(0.776, 0.725), (outcome - 0.004, 0.725)], TEAL)
+    arrow([(0.776, 0.270), (outcome - 0.004, 0.270)], PURPLE)
+
+    note(left + 0.012, 0.704, "A   Clinical video", weight="bold", size=9)
+    note(left + 0.012, 0.658, "One-minute RGB video", color=MUTED)
+    photo = axes(fig, [left + 0.012, 0.453, 0.182, 0.183])
+    photo.imshow(frame)
+    photo.set_axis_off()
+    # Coordinates for the displayed torso crop in the original recording.
+    photo.axhline(
+        (0.52 - 0.26) / (0.75 - 0.26) * frame.shape[0],
+        color="white",
+        ls=(0, (4, 3)),
+        lw=0.8,
     )
-    for label, height in [("Upper", 1 - boundary / 2), ("Lower", (1 - boundary) / 2)]:
-        a.text(
-            0.966,
-            height,
+    for label, y in [("Upper", 0.73), ("Lower", 0.22)]:
+        photo.text(
+            0.97,
+            y,
             label,
-            color="white",
+            transform=photo.transAxes,
             ha="right",
             va="center",
-            transform=a.transAxes,
-            bbox=dict(facecolor="#152023", alpha=0.63, edgecolor="none", pad=1.5),
-            size=8.5,
+            color="white",
+            size=7,
+            bbox=dict(facecolor="#182a33", alpha=0.74, edgecolor="none", pad=1.0),
         )
-    a.text(
-        0.03,
-        0.06,
-        "12 s",
-        color="white",
-        va="bottom",
-        transform=a.transAxes,
+    note(left + 0.012, 0.418, "Torso crop at 12 s", color=MUTED)
+    note(left + 0.012, 0.381, "Two fixed bands shown", size=7.5, color=MUTED)
+
+    note(
+        extract + 0.012,
+        0.852,
+        "B   Residual optical flow",
         weight="bold",
-        fontsize=9,
-        bbox=dict(facecolor="#152023", alpha=0.72, edgecolor="none", pad=2.2),
+        size=9,
+        color=TEAL,
     )
-    b = axes(fig, [0.601, 0.702, 0.366, 0.182])
-    t = (np.arange(len(crop)) + 1) / fs
-    select = (t >= 8) & (t <= 24)
-    for i, color, label in [(0, TEAL, "Upper band"), (2, RUST, "Lower band")]:
-        b.plot(t[select], crop[select, i, 1], lw=0.95, color=color, label=label)
-    b.axvline(12, ls=":", lw=0.8, color=MUTED, zorder=0)
-    b.axhline(0, color=RULE, lw=0.6, zorder=0)
-    b.set(
-        xlim=(8, 24),
-        xticks=[8, 12, 16, 20, 24],
-        xlabel="Time (s)",
-        ylabel="Vertical motion (px)",
+    note(extract + 0.012, 0.814, "Mean motion from 12 to 14 s", size=7.9)
+    flow = axes(fig, [extract + 0.014, 0.667, 0.189, 0.130])
+    shown = flow.imshow(magnitude, cmap="inferno", interpolation="nearest", vmin=0)
+    flow.set_axis_off()
+    maximum = float(magnitude.max())
+    bar(shown, extract + 0.034, 0.650, 0.145, "Pixels per frame interval", 0, maximum)
+
+    note(
+        model + 0.012,
+        0.852,
+        "C   Track breathing rhythm",
+        weight="bold",
+        size=9,
+        color=TEAL,
     )
-    b.legend(
-        loc="lower left",
-        bbox_to_anchor=(-0.015, 1.00),
-        ncol=2,
-        handlelength=1.35,
-        columnspacing=1,
-        borderaxespad=0,
-    )
-    fig.text(
-        x1, 0.609, "Torso crop with upper and lower motion bands", size=8.5, color=MUTED
-    )
-    fig.text(
-        x2, 0.609, "Whole-frame median displacement removed", size=8.5, color=MUTED
-    )
-    fig.add_artist(
-        Line2D(
-            [x1, 0.971], [0.574, 0.574], transform=fig.transFigure, lw=0.8, color=RULE
-        )
-    )
-    header(fig, x1, 0.529, "C", "Respiratory rate")
-    header(fig, x2, 0.529, "D", "Recorded difficult breathing")
-    f = axes(fig, [0.101, 0.261, 0.382, 0.202])
-    speclim = (-2, 2.7)
-    heat = f.pcolormesh(
+    spec_ax = axes(fig, [model + 0.013, 0.682, 0.198, 0.125])
+    spec_ax.pcolormesh(
         tp,
         tracker.GRID,
         spectrum.T,
         shading="nearest",
         cmap="viridis",
-        vmin=speclim[0],
-        vmax=speclim[1],
+        vmin=-2,
+        vmax=2.7,
         rasterized=True,
     )
-    f.plot(tp, path, color="white", lw=2.1)
-    f.plot(tp, path, color="#17232b", lw=0.7)
-    f.set(
-        ylabel="Cadence (breaths/min)",
-        xlabel="Window centre (s)",
-        xlim=(tp.min(), tp.max()),
-        ylim=(10, 120),
-        yticks=[20, 50, 80, 110],
-        xticks=[10, 20, 30, 40, 50],
+    spec_ax.plot(tp, path, color=INK, lw=2.05)
+    spec_ax.plot(tp, path, color="white", lw=1.05)
+    spec_ax.set(xlim=(tp.min(), tp.max()), ylim=(10, 120))
+    spec_ax.set_axis_off()
+    for y, label in [(0.92, "120"), (0.11, "10")]:
+        spec_ax.text(
+            0.02,
+            y,
+            label,
+            transform=spec_ax.transAxes,
+            va="center",
+            size=6.5,
+            color="white",
+            bbox=dict(facecolor=INK, alpha=0.78, edgecolor="none", pad=0.6),
+        )
+    note(model + 0.012, 0.653, "Cadence (breaths/min) over time", size=7.4)
+    note(model + 0.012, 0.614, "12 tracks + tree correction", size=7.9)
+
+    note(
+        extract + 0.012,
+        0.398,
+        "D   R3D-18 encoder",
+        weight="bold",
+        size=9,
+        color=PURPLE,
     )
-    fig.text(
-        0.102, 0.480, "Upper-band spectrum and tracked cadence", size=8.2, color=MUTED
-    )
-    d = axes(fig, [0.600, 0.261, 0.367, 0.202])
+    note(extract + 0.012, 0.357, "Fixed weights, 16-frame clips", size=7.9)
+    embedding = axes(fig, [extract + 0.014, 0.218, 0.189, 0.115])
     lim = np.quantile(np.abs(latent), 0.99)
-    emb = d.pcolormesh(
+    encoded = embedding.pcolormesh(
         time,
         np.arange(1, 65),
         latent.T,
@@ -283,65 +366,69 @@ def draw_pipeline(study, work, out, c, rr, predictions, tracker):
         vmax=lim,
         rasterized=True,
     )
-    d.set(
-        ylabel="Projected feature",
-        xlabel="Clip centre (s)",
-        xlim=(time.min(), time.max()),
-        ylim=(0.5, 64.5),
-        yticks=[1, 32, 64],
-        xticks=[10, 20, 30, 40, 50],
+    embedding.set_axis_off()
+    bar(encoded, extract + 0.034, 0.193, 0.145, "Projected activation", -lim, lim)
+
+    note(
+        model + 0.012,
+        0.400,
+        "Combine video features",
+        weight="bold",
+        size=9,
+        color=PURPLE,
     )
-    fig.text(
-        0.600,
-        0.480,
-        "Frozen R3D-18 features from consecutive clips",
-        size=8.2,
-        color=MUTED,
+    note(model + 0.012, 0.352, "40 local motion features", size=8.2, color=TEAL)
+    note(model + 0.012, 0.308, "+ 128 clip summary features", size=8.1, color=PURPLE)
+    background.plot(
+        [model + 0.012, model + 0.213], [0.274, 0.274], color=plum_edge, lw=0.7
     )
-    for artist, x, label, vmin, vmax in [
-        (heat, 0.102, "Log spectral evidence", speclim[0], speclim[1]),
-        (emb, 0.600, "Projected activation", -lim, lim),
-    ]:
-        bar = fig.colorbar(
-            artist,
-            cax=axes(fig, [x, 0.170, 0.123, 0.012]),
-            orientation="horizontal",
-            ticks=[vmin, vmax],
-        )
-        bar.ax.set_xticklabels([f"{vmin:.1f}", f"{vmax:.1f}"], fontsize=6.8)
-        bar.ax.tick_params(length=1.2, pad=0.4)
-        fig.text(x + 0.147, 0.172, label, va="center", fontsize=7.7, color=MUTED)
-    fig.text(
-        x1,
-        0.105,
-        "12 cadence tracks with correction",
-        size=9.1,
+    note(model + 0.012, 0.232, "Standardise on training data", size=7.9)
+    note(model + 0.012, 0.185, "L2 logistic regression", weight="bold", size=8.6)
+
+    note(
+        outcome + 0.011, 0.795, "Respiratory rate", size=8.9, weight="bold", color=TEAL
+    )
+    note(
+        outcome + 0.011,
+        0.728,
+        f"{example.ridge_corrected:.1f}",
+        size=18,
         weight="bold",
         color=TEAL,
     )
-    fig.text(
-        x1,
-        0.067,
-        f"Held-out estimate   {example.ridge_corrected:.1f} breaths/min",
-        size=9.2,
+    note(outcome + 0.011, 0.672, "breaths/min", size=8.6)
+    note(
+        outcome + 0.011,
+        0.612,
+        f"Expert count: {example.actual_rr:g}",
+        size=7.9,
+        color=MUTED,
     )
-    fig.text(
-        x1, 0.032, f"Expert reference      {example.actual_rr:g} breaths/min", size=9.2
-    )
-    fig.text(
-        x2,
-        0.105,
-        "Video features and regional motion",
-        size=9.1,
+    note(
+        outcome + 0.011,
+        0.354,
+        "Difficult breathing",
+        size=8.5,
         weight="bold",
         color=PURPLE,
     )
-    fig.text(x2, 0.067, "Regional motion measured in 14 windows × 6 regions", size=8.5)
-    case = predictions[
-        (predictions.child_id == child.name) & (predictions.protocol == "held_site")
-    ].iloc[0]
+    note(
+        outcome + 0.011,
+        0.279,
+        f"{case.direct_video:.2f}",
+        size=18,
+        weight="bold",
+        color=PURPLE,
+    )
+    note(outcome + 0.011, 0.214, "Raw video score", size=8)
+    recorded = "yes" if int(child.wob_binary) else "no"
+    note(outcome + 0.011, 0.157, "Recorded: " + recorded, size=7.9, color=MUTED)
     fig.text(
-        x2, 0.032, f"Held-out video-only score   {case.direct_video:.2f}", size=9.2
+        left,
+        0.030,
+        "Both estimates are for the same child, with the child's facility group held out during fitting.",
+        size=8.2,
+        color=MUTED,
     )
     export(fig, out, "figure1")
     return {
@@ -352,94 +439,177 @@ def draw_pipeline(study, work, out, c, rr, predictions, tracker):
 
 def draw_rr(out, c, rr):
     frame = rr.join(c[["facility_code"]])
-    y = frame.actual_rr.to_numpy()
-    p = frame.ridge_corrected.to_numpy()
-    err = p - y
-    avg = (p + y) / 2
-    bias = err.mean()
-    spread = 1.96 * err.std(ddof=1)
+    reference = frame.actual_rr.to_numpy()
+    predicted = frame.ridge_corrected.to_numpy()
+    errors = predicted - reference
+    mean_rate = (predicted + reference) / 2
+    bias = errors.mean()
+    spread = 1.96 * errors.std(ddof=1)
+    tracker_errors = np.abs(errors)
+    forest_errors = np.abs(frame.paper_forest.to_numpy() - reference)
+    paired_change = tracker_errors - forest_errors
+    sites = frame.facility_code.to_numpy()
+
     fig = plt.figure(figsize=(7.0, 5.4))
-    header(fig, 0.032, 0.955, "A", "Predicted and reference rates")
-    header(fig, 0.525, 0.955, "B", "Agreement")
-    a = axes(fig, [0.105, 0.536, 0.352, 0.335])
-    b = axes(fig, [0.603, 0.536, 0.357, 0.335])
+    header(fig, 0.028, 0.953, "A", "Predicted and reference rates")
+    header(fig, 0.519, 0.953, "B", "Bland–Altman agreement")
+    agreement = axes(fig, [0.095, 0.569, 0.366, 0.291])
+    bland_altman = axes(fig, [0.585, 0.569, 0.374, 0.291])
     for site, (label, color, marker) in SITE.items():
-        ok = (frame.facility_code == site).to_numpy()
-        a.scatter(
-            y[ok],
-            p[ok],
-            s=9,
+        select = sites == site
+        agreement.scatter(
+            reference[select],
+            predicted[select],
+            s=11,
             c=color,
             marker=marker,
-            alpha=0.62,
+            alpha=0.65,
             linewidths=0,
             label=label,
         )
-        b.scatter(
-            avg[ok], err[ok], s=8, c=color, marker=marker, alpha=0.54, linewidths=0
+        bland_altman.scatter(
+            mean_rate[select],
+            errors[select],
+            s=10,
+            c=color,
+            marker=marker,
+            alpha=0.59,
+            linewidths=0,
         )
-    limits = (
-        int(np.floor(min(y.min(), p.min()) / 10)) * 10,
-        int(np.ceil(max(y.max(), p.max()) / 10)) * 10,
+    rate_limits = (
+        np.floor(min(reference.min(), predicted.min()) / 10) * 10,
+        np.ceil(max(reference.max(), predicted.max()) / 10) * 10,
     )
-    a.plot(limits, limits, ls=(0, (4, 3)), lw=0.9, color=MUTED, zorder=0)
-    a.set(
-        xlim=limits,
-        ylim=limits,
+    agreement.plot(
+        rate_limits, rate_limits, ls=(0, (4, 3)), lw=0.8, color=MUTED, zorder=0
+    )
+    agreement.set(
+        xlim=rate_limits,
+        ylim=rate_limits,
         xlabel="Expert reference (breaths/min)",
-        ylabel="Predicted (breaths/min)",
+        ylabel="Tracker estimate (breaths/min)",
     )
-    b.set(
-        xlabel="Mean of reference and prediction (breaths/min)",
-        ylabel="Prediction minus reference (breaths/min)",
+    bland_altman.set(
+        xlabel="Mean of tracker and reference (breaths/min)",
+        ylabel="Tracker − reference (breaths/min)",
     )
-    for line in [bias - spread, bias, bias + spread]:
-        b.axhline(
-            line, ls="-" if line == bias else (0, (4, 3)), lw=0.85, color=INK, zorder=0
-        )
+    for level, style in [(bias - spread, "--"), (bias, "-"), (bias + spread, "--")]:
+        bland_altman.axhline(level, ls=style, lw=0.8, color=MUTED, zorder=0)
     fig.legend(
-        *a.get_legend_handles_labels(),
+        *agreement.get_legend_handles_labels(),
         loc="upper center",
-        bbox_to_anchor=(0.52, 0.939),
+        bbox_to_anchor=(0.5, 0.928),
         ncol=3,
         handletextpad=0.0,
-        columnspacing=1.75,
+        columnspacing=1.8,
     )
-    header(fig, 0.032, 0.399, "C", "Absolute error by facility and reference rate")
-    grps = (
-        [("All", np.ones(len(y), bool))]
-        + [(s[0], (frame.facility_code == i).to_numpy()) for i, s in SITE.items()]
-        + [("<40", y < 40), ("40–59", (y >= 40) & (y < 60)), ("≥60", y >= 60)]
+    header(fig, 0.028, 0.416, "C", "Mean absolute error")
+    header(fig, 0.519, 0.416, "D", "Paired change in absolute error")
+    rate_groups = [
+        ("<40", reference < 40),
+        ("40–59", (reference >= 40) & (reference < 60)),
+        ("≥60", reference >= 60),
+    ]
+    groups = (
+        [("All children", np.ones(len(reference), dtype=bool))]
+        + [(label, sites == site) for site, (label, _, _) in SITE.items()]
+        + [(f"RR {label}", select) for label, select in rate_groups]
     )
-    old = abs(frame.paper_forest.to_numpy() - y)
-    new = abs(err)
-    ax = axes(fig, [0.107, 0.105, 0.850, 0.222])
-    for i, (label, sel) in enumerate(grps):
-        x1, x2 = i - 0.08, i + 0.08
-        p0, p1 = old[sel].mean(), new[sel].mean()
-        ax.plot([x1, x2], [p0, p1], color=RULE, lw=1)
-        ax.plot(
-            x1,
-            p0,
+    group_axes = axes(fig, [0.134, 0.093, 0.325, 0.263])
+    positions = [0, 1.35, 2.35, 3.35, 4.7, 5.7, 6.7]
+    for i, ((_, select), row) in enumerate(zip(groups, positions)):
+        forest = forest_errors[select].mean()
+        tracker = tracker_errors[select].mean()
+        group_axes.plot([tracker, forest], [row, row], color=RULE, lw=1.6, zorder=0)
+        group_axes.plot(
+            forest,
+            row,
             "o",
             mec=MUTED,
             mfc="white",
             mew=1.15,
-            label="Previous forest" if not i else None,
+            markersize=4.5,
+            label="Reference forest" if i == 0 else None,
         )
-        ax.plot(x2, p1, "D", color=TEAL, label="Cadence tracker" if not i else None)
-    ax.set(
-        ylabel="MAE (breaths/min)",
-        xticks=np.arange(7),
-        xticklabels=[f"{name}\n(n = {sel.sum()})" for name, sel in grps],
-        xlim=(-0.48, 6.45),
-        ylim=(0, 17.5),
-        yticks=[0, 5, 10, 15],
+        group_axes.plot(
+            tracker,
+            row,
+            "D",
+            color=TEAL,
+            markersize=4.0,
+            label="Cadence tracker" if i == 0 else None,
+        )
+    group_axes.axhline(4.03, color=RULE, linewidth=0.6, zorder=0)
+    group_axes.set(
+        yticks=positions,
+        yticklabels=[name for name, _ in groups],
+        xlabel="Mean absolute error (breaths/min)",
+        xlim=(0, 17),
+        ylim=(7.24, -0.53),
+        xticks=[0, 4, 8, 12, 16],
     )
-    ax.axvline(3.5, color=RULE, lw=0.7)
-    ax.legend(loc="upper left", ncol=2, handletextpad=0.2, borderaxespad=0.05)
-    fig.text(
-        0.746, 0.015, "Reference rate (breaths/min)", ha="center", color=MUTED, size=8.1
+    group_axes.tick_params(axis="y", length=0)
+    group_axes.spines["left"].set_visible(False)
+    group_axes.legend(
+        loc="lower center",
+        bbox_to_anchor=(0.42, 1.015),
+        ncol=2,
+        handlelength=0.8,
+        handletextpad=0.3,
+        columnspacing=0.8,
+        borderaxespad=0,
+    )
+
+    distribution = axes(fig, [0.585, 0.093, 0.374, 0.263])
+    rng = np.random.default_rng(875)
+    for x, (_, select) in enumerate(rate_groups):
+        values = paired_change[select]
+        violin = distribution.violinplot(
+            values,
+            positions=[x],
+            widths=0.70,
+            bw_method="scott",
+            points=120,
+            showextrema=False,
+        )["bodies"][0]
+        # Keep density left of the centre line and render every paired child to its right.
+        for path in violin.get_paths():
+            path.vertices[:, 0] = np.minimum(path.vertices[:, 0], x)
+        violin.set(facecolor="#9BCAC4", edgecolor=TEAL, linewidth=0.8, alpha=0.92)
+        xjitter = x + rng.uniform(0.045, 0.30, size=len(values))
+        for site, (_, color, marker) in SITE.items():
+            mask = sites[select] == site
+            distribution.scatter(
+                xjitter[mask],
+                values[mask],
+                marker=marker,
+                s=6,
+                linewidths=0,
+                color=color,
+                alpha=0.53,
+                zorder=3,
+            )
+        median = np.median(values)
+        distribution.plot(
+            [x - 0.19, x + 0.12], [median, median], color=INK, lw=1.5, zorder=4
+        )
+    distribution.axhline(0, color=MUTED, ls=(0, (3, 3)), lw=0.8, zorder=0)
+    distribution.set(
+        xlim=(-0.46, 2.46),
+        xticks=range(3),
+        yticks=[-40, -30, -20, -10, 0, 10],
+        xticklabels=[f"{name}\n(n={mask.sum()})" for name, mask in rate_groups],
+        xlabel="Expert reference rate (breaths/min)",
+        ylabel="Tracker − forest (breaths/min)",
+    )
+    distribution.text(
+        0.5,
+        1.055,
+        "Below zero favours the tracker",
+        ha="center",
+        transform=distribution.transAxes,
+        color=MUTED,
+        size=8.0,
     )
     export(fig, out, "figure2")
 
@@ -484,6 +654,8 @@ def roc_panel(ax, block):
 
 
 def draw_wob(out, predictions):
+    from sklearn.metrics import average_precision_score, precision_recall_curve
+
     fig = plt.figure(figsize=(7.0, 4.85))
     header(fig, 0.032, 0.956, "A", "Held-out children")
     header(fig, 0.525, 0.956, "B", "Held-out facility groups")
@@ -491,8 +663,9 @@ def draw_wob(out, predictions):
         roc_panel(
             axes(fig, [x, 0.564, 0.355, 0.326]), predictions[predictions.protocol == d]
         )
-    header(fig, 0.033, 0.416, "C", "Calibration in held-out children")
-    a = axes(fig, [0.109, 0.112, 0.468, 0.230])
+    header(fig, 0.032, 0.437, "C", "Calibration in held-out children")
+    header(fig, 0.525, 0.437, "D", "Precision–recall in held-out children")
+    a = axes(fig, [0.108, 0.115, 0.355, 0.269])
     child = predictions[predictions.protocol == "child"]
     colors = [MUTED, TEAL]
     for col, label, style, color in zip(
@@ -529,14 +702,55 @@ def draw_wob(out, predictions):
         xlabel="Predicted probability",
         ylabel="Observed proportion",
     )
-    handles, labels = a.get_legend_handles_labels()
-    fig.legend(
-        handles,
-        labels,
-        loc="center left",
-        bbox_to_anchor=(0.615, 0.22),
-        borderaxespad=0,
+    a.legend(loc="upper left", fontsize=7.7, handlelength=1.5, borderaxespad=0.2)
+    pr = axes(fig, [0.601, 0.115, 0.355, 0.269])
+    outcomes = child.drop_duplicates("child_id").actual_wob
+    positives = int(outcomes.sum())
+    counts = np.arange(1, positives + 1)
+    recall_edges = np.arange(positives + 1) / positives
+    for col, name, color, style in [
+        ("direct_video", "Video only", TEAL, "-"),
+        ("paper_rr_guided", "Previous model", MUTED, "--"),
+    ]:
+        steps = []
+        for _, part in child.groupby("repeat"):
+            y = part.actual_wob
+            precision, recall, _ = precision_recall_curve(y, part[col])
+            # Recall jumps at each distinct score. A tie can add several positives.
+            # Expand each jump by its positive count to integrate the exact AP.
+            detected = np.rint(recall[::-1] * positives).astype(int)
+            step = precision[::-1][np.searchsorted(detected, counts, side="left")]
+            if not np.isclose(step.mean(), average_precision_score(y, part[col])):
+                raise ValueError(
+                    "Precision–recall steps do not reproduce average precision"
+                )
+            steps.append(step)
+        mean_precision = np.mean(steps, axis=0)
+        pr.stairs(
+            mean_precision,
+            recall_edges,
+            baseline=None,
+            color=color,
+            ls=style,
+            lw=1.2,
+            label=f"{name}  AP {mean_precision.mean():.3f}",
+        )
+    pr.axhline(
+        outcomes.mean(),
+        color=RUST,
+        ls=":",
+        lw=1.05,
+        label=f"Prevalence  {positives}/{len(outcomes)}",
     )
+    pr.set(
+        xlabel="Recall (sensitivity)",
+        ylabel="Precision (PPV)",
+        xlim=(0, 1),
+        ylim=(0, 1.02),
+        xticks=[0, 0.25, 0.5, 0.75, 1],
+        yticks=[0, 0.25, 0.5, 0.75, 1],
+    )
+    pr.legend(loc="upper right", fontsize=7.7, handlelength=1.5, borderaxespad=0.2)
     export(fig, out, "figure3")
 
 
@@ -659,95 +873,144 @@ def draw_groups(out, c, predictions):
 
 
 def draw_cases(study, work, out, c, predictions):
+    from spatial_motion import motion_crop
+
     g = predictions.query("protocol == 'child' and actual_wob == 1")
     summary = g.groupby("child_id").agg(
         score=("direct_video", "mean"),
         decisions=("predicted_wob", "sum"),
         repeats=("repeat", "nunique"),
     )
-    chosen = []
-    for typical in (True, False):
-        subset = summary[(summary.decisions > summary.repeats / 2) == typical]
-        # Stable child order breaks ties; median score is computed separately in each outcome group.
-        chosen.append(
+    cases = []
+    for majority_positive in (True, False):
+        subset = summary[(summary.decisions > summary.repeats / 2) == majority_positive]
+        # Choose the closest score to the group median, with child order breaking ties.
+        index = (
             (subset.score - subset.score.median())
             .abs()
             .sort_values(kind="stable")
             .index[0]
         )
-    fig = plt.figure(figsize=(7.0, 3.85))
-    rows = []
-    for i, index in enumerate(chosen):
         child = c.loc[index]
-        ex = g[g.child_id == index].sort_values("repeat")
-        positive = int(ex.predicted_wob.sum())
-        ybase = 0.57 - i * 0.46
-        header(
-            fig,
-            0.034,
-            ybase + 0.357,
-            ("A", "B")[i],
-            f"Provider-positive child, detected in {positive} of {len(ex)} test repeats",
-        )
-        a = axes(fig, [0.034, ybase + 0.056, 0.260, 0.219])
         photo = crop_frame(study, child)
-        a.imshow(photo[:, int(0.17 * photo.shape[1]) : int(0.91 * photo.shape[1])])
-        a.axis("off")
-        a.set_title("Torso at 12 s", fontsize=8.5, pad=2)
+        heat = motion_crop(study, work, child)
+        # Use the smaller interior torso view of the original supplementary figure.
+        photo = photo[:, int(photo.shape[1] * 0.17) : int(photo.shape[1] * 0.91)]
+        heat = heat[:, int(heat.shape[1] * 0.17) : int(heat.shape[1] * 0.91)]
         with np.load(work / "traces" / (index + ".npz")) as data:
-            crop, fs = data["crop"], float(data["fs"])
-        time = (np.arange(len(crop)) + 1) / fs
-        sel = (time >= 8) & (time <= 20)
-        b = axes(fig, [0.370, ybase + 0.058, 0.239, 0.205])
-        b.plot(time[sel], crop[sel, 0, 1], lw=0.8, color=TEAL)
-        b.axvline(12, color=MUTED, ls=":", lw=0.7)
-        b.set(
-            title="Upper-band movement",
-            xlabel="Time (s)",
-            ylabel="Motion (px)",
-            xticks=[8, 12, 16, 20],
+            upper = data["crop"][:, 0, 1]
+            time = (np.arange(len(upper)) + 1) / float(data["fs"])
+        keep = (time >= 8) & (time <= 20)
+        repeats = g[g.child_id == index].sort_values("repeat")
+        cases.append((photo, heat, time[keep], upper[keep], repeats))
+
+    # Both cases have the same spatial view and absolute colour scale. The 99th
+    # percentile of pooled pixel displacements limits rare large movements.
+    all_pixels = np.concatenate([heat.ravel() for _, heat, _, _, _ in cases])
+    limit = float(np.quantile(all_pixels, 0.99))
+    if limit <= 0:
+        raise ValueError("Motion illustration requires a nonzero displacement range.")
+    movement_limit = max(np.max(np.abs(upper)) for _, _, _, upper, _ in cases) * 1.07
+    highest_score = max(
+        r[["direct_video", "threshold"]].to_numpy().max() for *_, r in cases
+    )
+    score_limit = max(0.5, highest_score + 0.04)
+
+    fig = plt.figure(figsize=(7, 4.55))
+    rows = []
+    for i, (photo, heat, time, upper, repeats) in enumerate(cases):
+        x = 0.032 + i * 0.505
+        pos = int(repeats.predicted_wob.sum())
+        header(fig, x, 0.945, "AB"[i], f"Detected in {pos} of {len(repeats)} repeats")
+        for j, (title, image) in enumerate(
+            [("Torso at 12 s", photo), ("Residual motion, 12–14 s", heat)]
+        ):
+            left = x + j * 0.223
+            ax = axes(fig, [left, 0.699, 0.211, 0.188])
+            ax.set_title(title, loc="left", fontsize=8.8, pad=3)
+            if j:
+                mappable = ax.imshow(
+                    image, cmap="inferno", vmin=0, vmax=limit, interpolation="nearest"
+                )
+            else:
+                ax.imshow(image)
+            ax.axis("off")
+        bar = fig.colorbar(
+            mappable,
+            cax=axes(fig, [x + 0.223, 0.658, 0.210, 0.014]),
+            orientation="horizontal",
+            extend="max",
+            ticks=[0, limit / 2, limit],
+        )
+        bar.ax.set_xticklabels(["0", f"{limit / 2:.2f}", f"{limit:.2f}"])
+        bar.ax.tick_params(labelsize=7.3, length=2, pad=1)
+        bar.outline.set_visible(False)
+        fig.text(x, 0.655, "Displacement (px/interval)", size=8.3, va="center")
+
+        ax = axes(fig, [x + 0.055, 0.410, 0.375, 0.143])
+        ax.axvspan(12, 14, linewidth=0, color="#f2e3c9")
+        ax.axhline(0, lw=0.6, color=RULE)
+        ax.plot(time, upper, color=TEAL, linewidth=0.85)
+        ax.set(
+            title="Upper-band vertical motion (px/interval)",
             xlim=(8, 20),
+            ylim=(-movement_limit, movement_limit),
+            xticks=[8, 12, 16, 20],
+            xlabel="Video time (s)",
         )
-        b.title.set_fontsize(8.5)
-        d = axes(fig, [0.729, ybase + 0.058, 0.232, 0.205])
-        x = np.arange(1, len(ex) + 1)
-        d.plot(
-            x, ex.direct_video, "o-", markersize=2.7, color=PURPLE, label="Video score"
+        ax.title.set_fontsize(8.8)
+        ax = axes(fig, [x + 0.055, 0.112, 0.375, 0.151])
+        n = np.arange(1, len(repeats) + 1)
+        ax.plot(
+            n,
+            repeats.direct_video,
+            "o-",
+            markersize=3,
+            linewidth=1.15,
+            color=PURPLE,
+            label="Raw video score",
+            zorder=3,
         )
-        d.plot(x, ex.threshold, ls="--", lw=1.0, color=MUTED, label="Threshold")
-        d.set(
-            title="Held-out decisions",
-            xlabel="Repeat",
-            ylabel="Raw score",
-            xticks=[1, 5, 10],
-            ylim=(0, max(0.5, ex.direct_video.max() + 0.05, ex.threshold.max() + 0.05)),
+        ax.plot(
+            n,
+            repeats.threshold,
+            linestyle="--",
+            linewidth=1.15,
+            color=MUTED,
+            label="Decision threshold",
         )
-        d.title.set_fontsize(8.5)
+        ax.set(
+            title="Held-out prediction",
+            xlabel="Test repeat",
+            xlim=(0.75, len(n) + 0.25),
+            ylim=(0, score_limit),
+            xticks=[1, 3, 5, 7, 10],
+        )
+        ax.title.set_fontsize(8.8)
         rows.append(
             dict(
                 panel="AB"[i],
-                repeats=len(ex),
-                positive=positive,
-                mean_score=ex.direct_video.mean(),
-                mean_calibrated=ex.direct_calibrated.mean(),
+                repeats=len(repeats),
+                positive=pos,
+                mean_score=repeats.direct_video.mean(),
+                mean_calibrated=repeats.direct_calibrated.mean(),
             )
         )
-    handles, labels = d.get_legend_handles_labels()
+
+    handles, labels = ax.get_legend_handles_labels()
     fig.legend(
         handles,
         labels,
         loc="lower center",
-        bbox_to_anchor=(0.825, 0.008),
+        bbox_to_anchor=(0.51, 0.000),
         ncol=2,
-        fontsize=7.5,
-        handlelength=1,
-        columnspacing=0.7,
-        handletextpad=0.3,
+        handlelength=2,
+        columnspacing=1.6,
     )
     fig.add_artist(
         Line2D(
-            [0.035, 0.967],
-            [0.503, 0.503],
+            [0.499, 0.499],
+            [0.078, 0.951],
             transform=fig.transFigure,
             color=RULE,
             lw=0.7,

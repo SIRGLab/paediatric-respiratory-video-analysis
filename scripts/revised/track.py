@@ -13,6 +13,20 @@ GRID = np.arange(10, 121)
 SMOOTH_SCHEMES = ((9, 2.5), (16, 3.5), (26, 6.0))
 
 
+def motion_image(frame):
+    h, w = frame.shape[:2]
+    size = (144, max(48, round(144 * h / w)))
+    return cv2.cvtColor(
+        cv2.resize(frame, size, interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY
+    )
+
+
+def residual_flow(previous, image):
+    flow = cv2.calcOpticalFlowFarneback(previous, image, None, 0.5, 3, 15, 3, 5, 1.2, 0)
+    shift = np.median(flow.reshape(-1, 2), axis=0)
+    return flow - shift, shift
+
+
 def decode(path):
     cv2.setNumThreads(1)
     cap = cv2.VideoCapture(str(path), cv2.CAP_FFMPEG, [cv2.CAP_PROP_N_THREADS, 1])
@@ -28,21 +42,9 @@ def decode(path):
             ok, frame = cap.retrieve()
             if not ok:
                 raise RuntimeError("Incomplete decode")
-            h, w = frame.shape[:2]
-            image = cv2.cvtColor(
-                cv2.resize(
-                    frame,
-                    (144, max(48, round(144 * h / w))),
-                    interpolation=cv2.INTER_AREA,
-                ),
-                cv2.COLOR_BGR2GRAY,
-            )
+            image = motion_image(frame)
             if previous is not None:
-                flow = cv2.calcOpticalFlowFarneback(
-                    previous, image, None, 0.5, 3, 15, 3, 5, 1.2, 0
-                )
-                shift = np.median(flow.reshape(-1, 2), axis=0)
-                residual = flow - shift
+                residual, shift = residual_flow(previous, image)
                 h2 = len(residual)
                 means = []
                 for top, bottom, left, right in [

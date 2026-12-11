@@ -1,6 +1,6 @@
 # Reproducing the revised clinic analysis
 
-Start with the v2.0.0 source checkout and Mendeley dataset version 2 (332 videos and the source Stata table). Place the original dataset under `respiratory_distress/`. The cohort and primary revised fits use the source dataset and publicly available R3D-18 pretrained weights. [Input layout and source DOI](DATA.md)
+Start with the v2.0.1 source checkout and Mendeley dataset version 2 (332 videos and the source Stata table). Place the original dataset under `respiratory_distress/`. The cohort and primary revised fits use the source dataset and publicly available R3D-18 pretrained weights. [Input layout and source DOI](DATA.md)
 
 ## Environment and commands
 
@@ -52,7 +52,9 @@ A secondary analysis adds the caregiver's recorded history. The score is the mea
 
 ## Manuscript figures
 
-From the same prepared checkout, draw Figures 1–4 and S1 from the fitted predictions, source video and exact tracker features. Outputs go to `outputs/revised/figures/` as PNG and PDF. Figure 1 combines cropped real footage with motion traces, a frequency path, pretrained video features and estimated values for the same recording. Figure S1 uses deterministic selection of illustrative held-out predictions. The renderer writes a private per-case cross-check and an aggregate subgroup table for Figure 4. The release contains program code and the [Figure 4 subgroup table](../results/revised/figure4_subgroups.csv). The real-footage panels can be rendered locally with the authorised source videos. [Dataset and participant consent](https://link.springer.com/article/10.1186/s13104-026-07677-x) · [Video source and licence](https://data.mendeley.com/datasets/72dd3rkttf/2)
+From the same prepared checkout, draw Figures 1–4 and S1 from the fitted predictions, source video and exact tracker features. Outputs go to `outputs/revised/figures/` as PNG and PDF. Figure 1 traces one held-out recording through both prediction pathways, using its torso frame, residual motion field, cadence path, projected video features and held-out scores. For each spatial map in Figures 1 and S1, reconstruct the tracker’s dense flow, subtract whole-frame median displacement, then average the residual vector magnitudes from 12 to 14 seconds. The renderer compares every reconstructed 6 × 8 vector grid with the fitted trace. Figure S1 uses the same colour limits for both deterministic case selections, saturating at the pooled 99th percentile of the displayed maps. Its time traces mark the mapped interval.
+
+Figure 2 shows one paired change in absolute error per child and the distribution by expert rate group, alongside agreement and subgroup means. Figure 3 includes precision–recall curves and repeat-averaged average precision for the primary video classifier and temporal reference. The baseline is the observed fraction of children with recorded difficult breathing (67/332). The renderer writes a private per-case cross-check and an aggregate subgroup table for Figure 4. The release contains program code and the [Figure 4 subgroup table](../results/revised/figure4_subgroups.csv). The real-footage panels can be rendered locally with the authorised source videos. [Dataset and participant consent](https://link.springer.com/article/10.1186/s13104-026-07677-x) · [Video source and licence](https://data.mendeley.com/datasets/72dd3rkttf/2)
 
 ```sh
 python scripts/run_pipeline.py --stage revised-figures

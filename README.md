@@ -18,7 +18,7 @@ The paired difference in child-disjoint AUC was +0.029 (95% CI −0.035 to +0.09
 The aggregate check and the seven manuscript tables require only Python's standard library.
 
 ```sh
-git clone --branch v2.0.0 https://github.com/SIRGLab/paediatric-respiratory-video-analysis.git
+git clone --branch v2.0.1 https://github.com/SIRGLab/paediatric-respiratory-video-analysis.git
 cd paediatric-respiratory-video-analysis
 python tools/check_results.py
 python scripts/revised/manuscript_tables.py
