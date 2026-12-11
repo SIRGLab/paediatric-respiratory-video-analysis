@@ -35,7 +35,9 @@ def keyed(path, *columns):
 
 
 class Comparison:
-    def __init__(self, outputs):
+    def __init__(self, outputs, case_caption=None):
+        self.case_caption = case_caption
+        self.summary = json.loads((REFERENCE / "manuscript_summary.json").read_text())
         self.outputs = outputs
         self.tables = outputs / "paper/tables"
         self.manuscript = outputs / "manuscript/tables"
@@ -48,11 +50,12 @@ class Comparison:
         return len(self.rows)
 
     def record(self, label, actual, expected, matches):
-        self.rows.append({"section": self.section, "comparison": label, "paper": expected,
+        self.rows.append({"section": self.section, "comparison": label, "paper": "" if self.section == "cases" else expected,
                           "run": "" if self.section == "cases" else actual,
                           "status": "match" if matches else "different"})
         if not matches:
-            self.errors.append(f"{label}: paper {expected}, run {actual}")
+            detail = "" if self.section == "cases" else f": paper {expected}, run {actual}"
+            self.errors.append(label + detail)
 
     def value(self, label, actual, expected, digits):
         self.record(label, f"{float(actual):.{digits}f}", f"{float(expected):.{digits}f}",
@@ -103,7 +106,7 @@ class Comparison:
 
     def auxiliary_rr(self):
         metrics = json.loads((self.outputs / "temporal_adapter/metrics.json").read_text())
-        for condition, expected in [("temporal_wob_only", 11.25), ("temporal_rr_guided", 9.72)]:
+        for condition, expected in self.summary["auxiliary_rr_mae"].items():
             self.value(f"{condition} auxiliary RR MAE", metrics[condition]["auxiliary_rr_mae"]["mean"], expected, 2)
 
     def recorded_outcome(self):
@@ -114,9 +117,13 @@ class Comparison:
                 for bound in ("estimate", "ci_low", "ci_high"):
                     self.value(f"Table 3 {name} {metric} {bound}", run[labels[name]][metric][bound], row[bound], 3)
 
-        for bound, target in [("estimate", .155), ("ci_low", .151), ("ci_high", .159)]:
+        for bound, target in zip(("estimate", "ci_low", "ci_high"), self.brier_targets()):
             self.value(f"Selected Brier {bound}", run["temporal_rr_guided"]["brier"][bound], target, 3)
         self.auxiliary_rr()
+
+    def brier_targets(self):
+        reference = self.summary["recorded_outcome"]
+        return [reference["brier"], *reference["brier_ci95"]]
 
     def primary(self):
         actual = keyed(self.tables / "model_comparison.csv", "model")
@@ -127,7 +134,7 @@ class Comparison:
                 self.value(f"Table 3 {name} {metric} {key}", val, row[key], 3)
         selected = actual["Temporal RR-guided",]
         low, high = selected["brier_ci"].split("–")
-        for name, value, target in [("estimate", selected["brier"], .155), ("low", low, .151), ("high", high, .159)]:
+        for name, value, target in zip(("estimate", "low", "high"), (selected["brier"], low, high), self.brier_targets()):
             self.value(f"Selected Brier {name}", value, target, 3)
         self.auxiliary_rr()
         fitted = keyed(self.tables / "calibration_ablation.csv", "calibration")
@@ -136,13 +143,14 @@ class Comparison:
             for field, column in [("Brier score", "brier_mean"), ("Ten-quantile ECE", "ece_mean"),
                                   ("ROC AUC", "roc_auc_mean")]:
                 self.value(f"S4 {label} {field}", run[column], row[field], 3)
+        selection = self.summary["selection"]
         risks = keyed(self.tables / "risk_coverage.csv", "method", "coverage")
         for method, coverage, col, target, digits in [
-            ("model_confidence", "1.0", "balanced_error", .335, 3),
-            ("model_confidence", "0.3", "balanced_error", .274, 3),
-            ("model_confidence", "0.3", "positive_retained", 21, 0),
-            ("model_confidence", "0.3", "negative_retained", 79, 0),
-            ("quality_proxy", "0.3", "balanced_error", .272, 3),
+            ("model_confidence", "1.0", "balanced_error", selection["all_balanced_error"], 3),
+            ("model_confidence", "0.3", "balanced_error", selection["confidence_30_balanced_error"], 3),
+            ("model_confidence", "0.3", "positive_retained", selection["confidence_30_positive_retained"], 0),
+            ("model_confidence", "0.3", "negative_retained", selection["confidence_30_negative_retained"], 0),
+            ("quality_proxy", "0.3", "balanced_error", selection["quality_30_balanced_error"], 3),
         ]:
             self.value(f"{method} {coverage} {col}", risks[method, coverage][col], target, digits)
 
@@ -179,8 +187,8 @@ class Comparison:
             expected = [row["Comparator minus selected model"], *row["95% CI"].split(" to ")]
             for label, target, value in zip(("estimate", "ci_low", "ci_high"), expected, values):
                 self.value(f"S2 {name} {label}", value, target.replace("−", "-"), len(target.split(".")[1]))
-        for key, expected in [("dense_rescued_locked_errors", 38), ("dense_lost_locked_correct_cases", 50)]:
-            self.value(key, comparison["majority_vote_diagnostic"][key], expected, 0)
+        for key in ("dense_rescued_locked_errors", "dense_lost_locked_correct_cases"):
+            self.value(key, comparison["majority_vote_diagnostic"][key], self.summary["other_models"][key], 0)
         dense_predictions = self.outputs / "dense_whole_video_mil/predictions.csv"
         repeats = keyed(dense_predictions, "repeat", "child_id")
         windows = [int(row["dense_windows"]) for (repeat, child), row in repeats.items() if repeat == "0"]
@@ -191,7 +199,7 @@ class Comparison:
                                      ("maximum windows", max(windows), 127)]:
             self.value(key, value, expected, 0)
         mae = keyed(self.tables / "extended_rr_results.csv", "model")["Frozen VideoMAE-base",]["mae"]
-        self.value("VideoMAE RR MAE", mae, 10.66, 2)
+        self.value("VideoMAE RR MAE", mae, self.summary["other_models"]["videomae_rr_mae"], 2)
         history = keyed(self.tables / "context_fusion_results.csv", "condition")["history_rule",]
         self.value("History sensitivity", history["sensitivity"], 1., 3)
         self.value("History balanced accuracy", history["balanced_accuracy"], .830, 3)
@@ -211,9 +219,15 @@ class Comparison:
         for key, expected in [("A", "True positive"), ("B", "False negative"),
                               ("C", "False positive"), ("D", "True negative")]:
             self.record(f"Case {key} classification", cases[key]["refit"], expected, cases[key]["refit"] == expected)
-        for key, prob, votes in [("C", .187, 5), ("D", .138, 1)]:
-            self.value(f"Case {key} probability", cases[key]["mean_calibrated_probability"], prob, 3)
+        for key, votes in [("C", 5), ("D", 1)]:
             self.value(f"Case {key} votes", cases[key]["positive_votes"], votes, 0)
+        if self.case_caption is not None:
+            caption = " ".join(self.case_caption.read_text(encoding="utf-8").split())
+            for key in ("C", "D"):
+                match = re.search(rf"For {key}, the (?:mean calibrated )?probability was (0[.]\d{{3}})\b", caption)
+                if match is None:
+                    raise ValueError(f"Missing three-decimal probability for case {key} in supplied caption")
+                self.value(f"Case {key} probability", cases[key]["mean_calibrated_probability"], match[1], 3)
 
     def subgroups(self):
         file = "wob_subgroup_auc_intervals.csv"
@@ -228,8 +242,9 @@ def main():
     parser.add_argument("--outputs", type=Path, default=ROOT / "outputs")
     parser.add_argument("--report", type=Path, help="Write aggregate comparisons and case match statuses as CSV")
     parser.add_argument("--section", choices=["all", "rr", "recorded-outcome", "primary", "extended", "extended-public", "subgroups", "cases"], default="all")
+    parser.add_argument("--case-caption", type=Path, help="Locally check both individual probabilities against the Figure S1 caption text")
     args = parser.parse_args()
-    comparison = Comparison(args.outputs)
+    comparison = Comparison(args.outputs, args.case_caption)
     sections = ("rr", "primary", "extended", "subgroups", "cases") if args.section == "all" else (args.section,)
     incomplete = {}
     for section in sections:

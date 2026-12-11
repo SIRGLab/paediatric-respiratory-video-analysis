@@ -1,11 +1,11 @@
 Comparator,Comparator minus selected model,95% CI
-Optical-flow random forest,−0.076,−0.149 to −0.0002
-Frozen R3D-18 linear,−0.014,−0.054 to 0.027
-Pooled fusion adapter,−0.007,−0.057 to 0.041
-Pooled RR-guided adapter,−0.002,−0.049 to 0.047
-Temporal classifier-only,0.003,−0.009 to 0.015
-Frozen VideoMAE-base,−0.092,−0.157 to −0.029
-Sign-guided quality-aware MIL,−0.006,−0.019 to 0.007
-Foreground-normalised zones,−0.135,−0.218 to −0.052
-Optical plus normalised zones,−0.105,−0.182 to −0.026
-Gap-free dense MIL,−0.039,−0.095 to 0.016
+Optical-flow random forest,−0.076,−0.148 to −0.0023
+Frozen R3D-18 linear,−0.007,−0.048 to 0.035
+Pooled fusion adapter,0.001,−0.049 to 0.050
+Pooled RR-guided adapter,0.003,−0.044 to 0.052
+Temporal classifier-only,0.010,−0.001 to 0.023
+Frozen VideoMAE-base,−0.004,−0.062 to 0.051
+Sign-guided quality-aware MIL,0.001,−0.013 to 0.015
+Foreground-normalised zones,−0.133,−0.214 to −0.052
+Optical plus normalised zones,−0.104,−0.181 to −0.029
+Gap-free dense MIL,−0.031,−0.086 to 0.022

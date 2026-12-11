@@ -448,7 +448,7 @@ def make_wob_figure(use_published_sign_auc=False) -> None:
     ax.legend(fontsize=7.2, loc="upper left")
     fig.tight_layout(w_pad=2.2)
     if use_published_sign_auc:
-        fig.text(0.5, 0, "Sign-guided estimate and interval from published Table S1; other panels from this run.",
+        fig.text(0.5, 0, "Sign-guided estimate and interval from released Table S1; other panels from this run.",
                  ha="center", fontsize=8)
     save(fig, "figure3_public_refit" if use_published_sign_auc else "figure3_wob_results")
 

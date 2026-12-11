@@ -1,7 +1,80 @@
 {
-  "source": "Current manuscript draft, aggregate results only",
-  "cohort": {"children": 332, "recorded_outcome_positive": 67, "recorded_outcome_negative": 265},
-  "rr": {"mae": 4.88, "mae_ci95": [4.22, 5.61], "bias": -0.90, "mae_reference_ge60": 15.49, "bias_reference_ge60": -15.34},
-  "recorded_outcome": {"auc": 0.659, "auc_ci95": [0.601, 0.716], "sensitivity": 0.675, "sensitivity_ci95": [0.604, 0.743], "specificity": 0.580, "specificity_ci95": [0.535, 0.623]},
-  "imci": {"sensitivity": 0.714, "sensitivity_ci95": [0.614, 0.808], "specificity": 0.935, "specificity_ci95": [0.903, 0.964], "fast_breathing_n": 84, "not_fast_breathing_n": 248}
+  "source": "Verified submission analysis, aggregate results only",
+  "cohort": {
+    "children": 332,
+    "recorded_outcome_positive": 67,
+    "recorded_outcome_negative": 265
+  },
+  "rr": {
+    "mae": 4.88,
+    "mae_ci95": [
+      4.22,
+      5.61
+    ],
+    "bias": -0.9,
+    "mae_reference_ge60": 15.49,
+    "bias_reference_ge60": -15.34
+  },
+  "recorded_outcome": {
+    "auc": 0.652,
+    "auc_ci95": [
+      0.594,
+      0.709
+    ],
+    "sensitivity": 0.687,
+    "sensitivity_ci95": [
+      0.612,
+      0.758
+    ],
+    "specificity": 0.551,
+    "specificity_ci95": [
+      0.506,
+      0.595
+    ],
+    "balanced_accuracy": 0.619,
+    "balanced_accuracy_ci95": [
+      0.575,
+      0.66
+    ],
+    "pr_auc": 0.288,
+    "pr_auc_ci95": [
+      0.254,
+      0.357
+    ],
+    "brier": 0.156,
+    "brier_ci95": [
+      0.152,
+      0.16
+    ]
+  },
+  "imci": {
+    "sensitivity": 0.714,
+    "sensitivity_ci95": [
+      0.614,
+      0.808
+    ],
+    "specificity": 0.935,
+    "specificity_ci95": [
+      0.903,
+      0.964
+    ],
+    "fast_breathing_n": 84,
+    "not_fast_breathing_n": 248
+  },
+  "auxiliary_rr_mae": {
+    "temporal_wob_only": 11.24,
+    "temporal_rr_guided": 9.73
+  },
+  "selection": {
+    "all_balanced_error": 0.342,
+    "confidence_30_balanced_error": 0.344,
+    "confidence_30_positive_retained": 22,
+    "confidence_30_negative_retained": 78,
+    "quality_30_balanced_error": 0.322
+  },
+  "other_models": {
+    "dense_rescued_locked_errors": 43,
+    "dense_lost_locked_correct_cases": 48,
+    "videomae_rr_mae": 8.7
+  }
 }

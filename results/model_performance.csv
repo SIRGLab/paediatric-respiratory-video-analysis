@@ -1,26 +1,26 @@
 model,metric,estimate,ci_low,ci_high
-Optical-flow random forest,sensitivity,0.691,0.619,0.764
-Optical-flow random forest,specificity,0.450,0.406,0.494
-Optical-flow random forest,balanced_accuracy,0.570,0.530,0.613
-Optical-flow random forest,roc_auc,0.583,0.527,0.641
-Optical-flow random forest,pr_auc,0.246,0.216,0.304
+Optical-flow random forest,sensitivity,0.669,0.594,0.745
+Optical-flow random forest,specificity,0.457,0.412,0.501
+Optical-flow random forest,balanced_accuracy,0.563,0.521,0.606
+Optical-flow random forest,roc_auc,0.577,0.520,0.636
+Optical-flow random forest,pr_auc,0.244,0.213,0.307
 Frozen R3D-18 linear,sensitivity,0.625,0.546,0.707
 Frozen R3D-18 linear,specificity,0.580,0.534,0.628
 Frozen R3D-18 linear,balanced_accuracy,0.603,0.557,0.649
 Frozen R3D-18 linear,roc_auc,0.645,0.587,0.706
 Frozen R3D-18 linear,pr_auc,0.287,0.249,0.358
-Pooled fusion adapter,sensitivity,0.679,0.596,0.755
-Pooled fusion adapter,specificity,0.552,0.505,0.598
-Pooled fusion adapter,balanced_accuracy,0.616,0.567,0.662
-Pooled fusion adapter,roc_auc,0.652,0.590,0.712
-Pooled fusion adapter,pr_auc,0.284,0.248,0.353
-Temporal classifier-only,sensitivity,0.622,0.545,0.701
-Temporal classifier-only,specificity,0.604,0.559,0.648
-Temporal classifier-only,balanced_accuracy,0.613,0.569,0.659
-Temporal classifier-only,roc_auc,0.662,0.605,0.720
-Temporal classifier-only,pr_auc,0.292,0.257,0.362
-Temporal RR-guided,sensitivity,0.675,0.604,0.743
-Temporal RR-guided,specificity,0.580,0.535,0.623
-Temporal RR-guided,balanced_accuracy,0.627,0.586,0.669
-Temporal RR-guided,roc_auc,0.659,0.601,0.716
-Temporal RR-guided,pr_auc,0.298,0.262,0.370
+Pooled fusion adapter,sensitivity,0.652,0.572,0.728
+Pooled fusion adapter,specificity,0.577,0.531,0.623
+Pooled fusion adapter,balanced_accuracy,0.615,0.570,0.660
+Pooled fusion adapter,roc_auc,0.653,0.592,0.713
+Pooled fusion adapter,pr_auc,0.283,0.247,0.349
+Temporal classifier-only,sensitivity,0.675,0.597,0.749
+Temporal classifier-only,specificity,0.569,0.525,0.612
+Temporal classifier-only,balanced_accuracy,0.622,0.577,0.664
+Temporal classifier-only,roc_auc,0.662,0.604,0.722
+Temporal classifier-only,pr_auc,0.294,0.258,0.365
+Temporal RR-guided,sensitivity,0.687,0.612,0.758
+Temporal RR-guided,specificity,0.551,0.506,0.595
+Temporal RR-guided,balanced_accuracy,0.619,0.575,0.660
+Temporal RR-guided,roc_auc,0.652,0.594,0.709
+Temporal RR-guided,pr_auc,0.288,0.254,0.357

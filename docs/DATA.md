@@ -2,7 +2,7 @@
 
 ## Source dataset
 
-The source study is *Video Dataset for Respiratory Rate Counting in Children*, Mendeley Data, [version 2 (DOI 10.17632/72dd3rkttf.2)](https://doi.org/10.17632/72dd3rkttf.2). The manuscript cites version 1. Its bulk download contains 331 MP4 files and a missing-video note for one of the 332 Stata rows. Version 2 supplies all 332 recordings; the other 331 videos and the Stata table match version 2 checksums. Obtain the files directly from the custodian and check the stated licence and conditions. No dataset download is triggered by this code.
+The source study is *Video Dataset for Respiratory Rate Counting in Children*, Mendeley Data, [version 2 (DOI 10.17632/72dd3rkttf.2)](https://doi.org/10.17632/72dd3rkttf.2). The version 1 bulk download contains 331 MP4 files and a missing-video note for one of the 332 Stata rows. Version 2 supplies all 332 recordings; the other 331 videos and the Stata table match version 2 checksums. Obtain the files directly from the custodian and check the stated licence and conditions. No dataset download is triggered by this code.
 
 After `--stage prepare`, run `python scripts/validate_dataset.py --cohort-only --verify-source` to verify the filenames and SHA-256 hashes of all 332 videos and the Stata file against the version 2 inventory. The verifier checks the files locally and prints the count.
 

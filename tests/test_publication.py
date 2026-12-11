@@ -152,13 +152,16 @@ class PublicationTests(unittest.TestCase):
             report = output / "comparison.csv"
             command = [sys.executable, str(ROOT / "tools/verify_refit.py"), "--section", "cases",
                        "--outputs", str(output), "--report", str(report)]
+            caption = output / "caption.txt"
+            caption.write_text("For C, the mean calibrated probability was 0.650. For D, the probability was 0.410.")
+            command.extend(["--case-caption", str(caption)])
             result = subprocess.run(command, capture_output=True)
             self.assertEqual(result.returncode, 1)
             with report.open() as stream:
                 rows = list(csv.DictReader(stream))
             self.assertEqual(len(rows), 8)
             self.assertEqual(sum(row["status"] == "match" for row in rows), 4)
-            self.assertTrue(all(row["run"] == "" for row in rows))
+            self.assertTrue(all(row["run"] == row["paper"] == "" for row in rows))
             (output / "manuscript/case_decision_check.json").unlink()
             self.assertEqual(subprocess.run(command, capture_output=True).returncode, 1)
             with report.open() as stream:

@@ -1,5 +1,7 @@
 # Replication campaign and age sensitivity analysis
 
+The campaign below compares reconstruction settings with the numerical targets of the earlier draft. The submission uses the audited reference fit. [Submission results](../results/submission_verification.csv)
+
 ## Campaign design, 11 December 2026
 
 The reference is the 332-child refit in v1.2.0. The historical split writer iterated a Python set of outer-training child IDs when writing inner-fold records. Membership is recoverable, but the training order used by the paper's fits is unconfirmed. This campaign tests three alternatives to the recovered order with the same participants, features, model seeds, fold membership, calibration and threshold-selection procedures.
@@ -48,7 +50,7 @@ For a distributed run, run `scripts/run_replication_campaign.py --order ORDER` a
 
 | Inner-fold row order | Mean absolute difference across ten estimates | Classifier-only AUC | RR-guided AUC | RR-guided sensitivity | RR-guided specificity | Optical forest AUC | Balanced error, all → most confident 30% |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Paper | — | 0.662 | 0.659 | 0.675 | 0.580 | 0.583 | 0.335 → 0.274 |
+| Earlier draft | — | 0.662 | 0.659 | 0.675 | 0.580 | 0.583 | 0.335 → 0.274 |
 | Recovered reference | 0.01644 | 0.662 | 0.652 | 0.687 | 0.551 | 0.577 | 0.342 → 0.344 |
 | Manifest | 0.00996 | 0.654 | 0.655 | 0.642 | 0.575 | 0.584 | 0.372 → 0.321 |
 | Hash zero | 0.00890 | 0.658 | 0.655 | 0.675 | 0.565 | 0.576 | 0.338 → 0.332 |
@@ -64,7 +66,7 @@ The statistical reports and optical experiments used CPython 3.8.20. Temporal re
 
 ## Frozen VideoMAE attention comparison
 
-| Outcome | Paper | Default attention | Explicit eager attention |
+| Outcome | Earlier draft | Default attention | Explicit eager attention |
 | --- | ---: | ---: | ---: |
 | Recorded WOB ROC AUC | 0.567 | 0.64764 | 0.64753 |
 | RR mean absolute error, breaths/min | 10.66 | 8.69718 | 8.69642 |

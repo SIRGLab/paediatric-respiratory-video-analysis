@@ -24,7 +24,6 @@ def compare(run):
     cohort = load(derived / "cohort_manifest.csv").set_index("child_id")
     outer = load(derived / "splits/wob_outer.csv")
     test = outer[outer.partition == "test"]
-    paper = pd.read_csv(ROOT / "results/model_performance.csv").set_index(["model", "metric"])
     audit = pd.read_csv(ROOT / "results/raw_video_refit_comparison.csv", dtype=str).set_index("comparison")
     rows = []
 
@@ -56,11 +55,9 @@ def compare(run):
         validate_predictions(frame, test, cohort)
         ci = stats.bootstrap_repeated_classification(frame)
         for metric in METRICS:
-            if model == "Frozen VideoMAE-base":
-                prefix = "S1 " + model + " " + metric + " "
-                p, lo, hi = [float(audit.loc[prefix+field, "paper"]) for field in ("estimate", "ci_low", "ci_high")]
-            else:
-                p, lo, hi = paper.loc[(model, metric), ["estimate", "ci_low", "ci_high"]]
+            source = "S1" if model == "Frozen VideoMAE-base" else "Table 3"
+            prefix = f"{source} {model} {metric} "
+            p, lo, hi = [float(audit.loc[prefix+field, "paper"]) for field in ("estimate", "ci_low", "ci_high")]
             add(model, metric, p, **ci[metric], paper_ci_low=lo, paper_ci_high=hi)
         return ci
 
