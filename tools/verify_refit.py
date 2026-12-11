@@ -87,6 +87,11 @@ class Comparison:
             for bound, target in [("ci_low", low), ("ci_high", high)]:
                 self.value(f"IMCI {metric} {bound}", 100 * imci[f"{metric}_{bound}"], target, 1)
 
+    def auxiliary_rr(self):
+        metrics = json.loads((self.outputs / "temporal_adapter/metrics.json").read_text())
+        for condition, expected in [("temporal_wob_only", 11.25), ("temporal_rr_guided", 9.72)]:
+            self.value(f"{condition} auxiliary RR MAE", metrics[condition]["auxiliary_rr_mae"]["mean"], expected, 2)
+
     def recorded_outcome(self):
         run = json.loads((self.outputs / "temporal_adapter/bootstrap_intervals.json").read_text())
         labels = {"Temporal classifier-only": "temporal_wob_only", "Temporal RR-guided": "temporal_rr_guided"}
@@ -95,6 +100,10 @@ class Comparison:
                 for bound in ("estimate", "ci_low", "ci_high"):
                     self.value(f"Table 3 {name} {metric} {bound}", run[labels[name]][metric][bound], row[bound], 3)
 
+        for bound, target in [("estimate", .155), ("ci_low", .151), ("ci_high", .159)]:
+            self.value(f"Selected Brier {bound}", run["temporal_rr_guided"]["brier"][bound], target, 3)
+        self.auxiliary_rr()
+
     def primary(self):
         actual = keyed(self.tables / "model_comparison.csv", "model")
         for (name, metric), row in keyed(REFERENCE / "model_performance.csv", "model", "metric").items():
@@ -102,6 +111,11 @@ class Comparison:
             low, high = model[metric + "_ci"].split("–")
             for key, val in [("estimate", model[metric]), ("ci_low", low), ("ci_high", high)]:
                 self.value(f"Table 3 {name} {metric} {key}", val, row[key], 3)
+        selected = actual["Temporal RR-guided",]
+        low, high = selected["brier_ci"].split("–")
+        for name, value, target in [("estimate", selected["brier"], .155), ("low", low, .151), ("high", high, .159)]:
+            self.value(f"Selected Brier {name}", value, target, 3)
+        self.auxiliary_rr()
         fitted = keyed(self.tables / "calibration_ablation.csv", "calibration")
         for (label,), row in keyed(REFERENCE / "calibration.csv", "Probability").items():
             run = fitted[label.replace(" calibrated", ""),]
