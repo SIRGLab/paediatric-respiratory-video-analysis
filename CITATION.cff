@@ -6,8 +6,8 @@ authors:
   - name: "SIRGLab contributors"
 version: 1.3.1
 date-released: 2026-12-11
-url: "https://github.com/mohsenkhadem1/paediatric-respiratory-video-analysis"
-repository-code: "https://github.com/mohsenkhadem1/paediatric-respiratory-video-analysis"
+url: "https://github.com/SIRGLab/paediatric-respiratory-video-analysis"
+repository-code: "https://github.com/SIRGLab/paediatric-respiratory-video-analysis"
 license: MIT
 keywords:
   - respiratory rate

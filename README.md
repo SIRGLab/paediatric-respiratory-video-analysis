@@ -18,7 +18,7 @@ In the post hoc analysis excluding children aged 0–1 months before fitting, 29
 ## Run from a fresh clone
 
 ```sh
-git clone --branch v1.3.1 https://github.com/mohsenkhadem1/paediatric-respiratory-video-analysis.git
+git clone --branch v1.3.1 https://github.com/SIRGLab/paediatric-respiratory-video-analysis.git
 cd paediatric-respiratory-video-analysis
 python tools/check_results.py
 ```
@@ -60,4 +60,4 @@ Each command accepts `--dry-run` through the pipeline runner. The reference resu
 
 The release distributes code and aggregate results. Videos, expert annotations, individual predictions and fitted models are held separately. [Complete source dataset, version 2](https://doi.org/10.17632/72dd3rkttf.2)
 
-Cite the version used for analysis. The software incorporates the earlier SIRGLab release under its MIT licence. [Software release v1.3.1](https://github.com/mohsenkhadem1/paediatric-respiratory-video-analysis/releases/tag/v1.3.1) · [Citation metadata](CITATION.cff) · [Earlier implementation](https://github.com/SIRGLab/paediatric-video-breathing) · [Licence](LICENSE)
+Cite the version used for analysis. The software incorporates the earlier SIRGLab release under its MIT licence. [Software release v1.3.1](https://github.com/SIRGLab/paediatric-respiratory-video-analysis/releases/tag/v1.3.1) · [Citation metadata](CITATION.cff) · [Earlier implementation](https://github.com/SIRGLab/paediatric-video-breathing) · [Licence](LICENSE)
