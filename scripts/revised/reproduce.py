@@ -69,6 +69,12 @@ def main(prepared=False, dry_run=False):
                 if Path(cmd[0]).name == "site_reference.py"
                 else env
             )
+            if Path(cmd[0]).name in (
+                "extract_frozen_video_embeddings.py",
+                "train_temporal_adapter.py",
+                "run_age_sensitivity.py",
+            ):
+                step_env = {**step_env, "OMP_NUM_THREADS": "2"}
             subprocess.run(
                 [sys.executable, *map(str, cmd)], cwd=STUDY, env=step_env, check=True
             )

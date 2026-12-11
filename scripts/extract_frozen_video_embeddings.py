@@ -90,6 +90,9 @@ def merge():
 
 
 def main():
+    # The CPU resize in the Kinetics preprocessing transform is thread-sensitive.
+    # Two threads reproduce the archived inputs to the temporal comparator.
+    torch.set_num_threads(2)
     parser = argparse.ArgumentParser()
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--batch-size", type=int, default=8)
