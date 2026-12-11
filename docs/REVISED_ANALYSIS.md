@@ -1,6 +1,6 @@
 # Reproducing the revised clinic analysis
 
-Start with the v2.0.5 source checkout and Mendeley dataset version 2 (332 videos and the source Stata table). Place the original dataset under `respiratory_distress/`. The cohort and primary revised fits use the source dataset and publicly available R3D-18 pretrained weights. [Input layout and source DOI](DATA.md)
+Start with the v2.0.6 source checkout and Mendeley dataset version 2 (332 videos and the source Stata table). Place the original dataset under `respiratory_distress/`. The cohort and primary revised fits use the source dataset and publicly available R3D-18 pretrained weights. [Input layout and source DOI](DATA.md)
 
 ## Environment and commands
 

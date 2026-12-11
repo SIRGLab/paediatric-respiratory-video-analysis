@@ -280,7 +280,7 @@ def draw_pipeline(study, work, out, c, rr, predictions, tracker):
     label(0.274, 0.954, "Image motion", 10.1, ink, True)
     label(0.510, 0.954, "C", 13, copper, True)
     label(0.536, 0.954, "Breathing rhythm", 10.1, ink, True)
-    label(0.804, 0.954, "Held-out estimates", 10.1, ink, True)
+    label(0.804, 0.954, "Model estimates", 10.1, ink, True)
 
     # A lightly offset film mount and explicit annotation are kept outside the
     # torso crop. Neither the mount nor the dashed boundary is anatomical.
@@ -520,14 +520,6 @@ def draw_pipeline(study, work, out, c, rr, predictions, tracker):
     label(left, 0.105, "Logistic transform gives the score", 7.35, grey)
     arrow([(0.764, 0.270), (0.781, 0.270), (0.781, 0.442), (0.796, 0.442)])
 
-    label(
-        0.985,
-        0.045,
-        "Same child, facility held out during fitting.",
-        8.1,
-        grey,
-        ha="right",
-    )
     export(fig, out, "figure1")
     return {
         "pipeline_sampling": "middle child after sorting study IDs; fixed time 12 s",
