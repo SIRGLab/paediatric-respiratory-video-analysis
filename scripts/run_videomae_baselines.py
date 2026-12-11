@@ -94,10 +94,10 @@ def write(path, rows):
         writer.writerows(rows)
 
 
-def main():
-    OUT.mkdir(parents=True, exist_ok=True)
+def main(embeddings_path=DERIVED / "videomae_base_features.csv", out=OUT):
+    out.mkdir(parents=True, exist_ok=True)
     cohort = pd.read_csv(DERIVED / "cohort_manifest.csv", dtype={"child_id": str})
-    embeddings = pd.read_csv(DERIVED / "videomae_base_features.csv", dtype={"child_id": str})
+    embeddings = pd.read_csv(embeddings_path, dtype={"child_id": str})
     data = cohort.merge(embeddings, on="child_id", validate="one_to_one").set_index("child_id", drop=False)
     features = [column for column in embeddings if column.startswith("videomae_")]
     if len(data) != 332 or len(features) != 1536:
@@ -133,8 +133,8 @@ def main():
                     "predicted_rr": float(estimate),
                 }
             )
-    write(OUT / "rr_predictions.csv", rr_predictions)
-    write(OUT / "rr_fold_metrics.csv", rr_folds)
+    write(out / "rr_predictions.csv", rr_predictions)
+    write(out / "rr_fold_metrics.csv", rr_folds)
     rr_overall = rr_metrics(
         [row["actual_rr"] for row in rr_predictions],
         [row["predicted_rr"] for row in rr_predictions],
@@ -195,8 +195,8 @@ def main():
                 f"sensitivity={metric['sensitivity']:.3f} specificity={metric['specificity']:.3f}",
                 flush=True,
             )
-    write(OUT / "wob_predictions.csv", wob_predictions)
-    write(OUT / "wob_fold_metrics.csv", wob_folds)
+    write(out / "wob_predictions.csv", wob_predictions)
+    write(out / "wob_fold_metrics.csv", wob_folds)
 
     repeat_results = []
     frame = pd.DataFrame(wob_predictions)
@@ -234,7 +234,7 @@ def main():
         "rr": {"overall": rr_overall, "folds": rr_folds},
         "wob": {"summary": wob_summary, "repeats": repeat_results},
     }
-    with (OUT / "metrics.json").open("w", encoding="utf-8") as handle:
+    with (out / "metrics.json").open("w", encoding="utf-8") as handle:
         json.dump(result, handle, indent=2)
         handle.write("\n")
     print(json.dumps({"rr": rr_overall, "wob": wob_summary}, indent=2))

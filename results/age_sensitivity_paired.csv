@@ -1,0 +1,6 @@
+contrast,model,n,metric,difference,ci_low,ci_high
+eligible_refit_minus_eligible_evaluation,RR forest,294,mae,-0.01369817183,-0.1293711246,0.09541285167
+eligible_refit_minus_eligible_evaluation,temporal_wob_only,294,roc_auc,-0.003153453253,-0.02707213709,0.02126212155
+eligible_refit_minus_eligible_evaluation,temporal_wob_only,294,balanced_accuracy,0.008660892738,-0.01165917166,0.02903369976
+eligible_refit_minus_eligible_evaluation,temporal_rr_guided,294,roc_auc,0.009578799319,-0.01354763491,0.03293415501
+eligible_refit_minus_eligible_evaluation,temporal_rr_guided,294,balanced_accuracy,8.882966911e-05,-0.02556517877,0.02540584055

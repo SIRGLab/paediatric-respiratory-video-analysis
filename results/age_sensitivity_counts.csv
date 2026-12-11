@@ -1,0 +1,13 @@
+age_group,facility,n,recorded_wob,reference_fast
+all,all,332,67,84
+all,1,137,38,42
+all,2,92,5,30
+all,3,103,24,12
+0-1 months,all,38,10,10
+0-1 months,1,29,10,9
+0-1 months,2,9,0,1
+0-1 months,3,0,0,0
+2-59 months,all,294,57,74
+2-59 months,1,108,28,33
+2-59 months,2,83,5,29
+2-59 months,3,103,24,12

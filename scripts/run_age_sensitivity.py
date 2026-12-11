@@ -7,7 +7,6 @@ import pandas as pd
 
 import make_splits
 import run_optical_flow_baselines as optical
-import train_temporal_adapter as temporal
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "outputs/age_sensitivity"
@@ -15,12 +14,15 @@ OUT = ROOT / "outputs/age_sensitivity"
 
 def eligible_cohort(cohort):
     age = pd.to_numeric(cohort.age, errors="raise")
-    if not age.between(0, 59).all() or cohort.child_id.duplicated().any():
+    if (not age.between(0, 59).all() or cohort.child_id.isna().any()
+            or cohort.child_id.duplicated().any()):
         raise ValueError("Expected one cohort row per child and ages in [0, 59] months")
     return cohort.loc[age >= 2].copy()
 
 
 def fit():
+    import train_temporal_adapter as temporal
+
     cohort = pd.read_csv(make_splits.MANIFEST, dtype=str)
     eligible = eligible_cohort(cohort)
     derived = OUT / "derived"

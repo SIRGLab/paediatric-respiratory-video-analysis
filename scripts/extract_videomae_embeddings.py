@@ -54,17 +54,17 @@ def extract(model, processor, clips, device, batch_size):
     return np.concatenate(embeddings)
 
 
-def merge():
+def merge(cache=CACHE, output=OUTPUT, version="videomae_base_v1"):
     rows = []
-    for path in sorted(CACHE.glob("*.npz"), key=lambda item: int(item.stem)):
+    for path in sorted(cache.glob("*.npz"), key=lambda item: int(item.stem)):
         with np.load(path) as payload: sequence = payload["sequence"].astype(np.float32)
-        row = {"child_id": path.stem, "feature_version": "videomae_base_v1"}
+        row = {"child_id": path.stem, "feature_version": version}
         row.update({f"videomae_mean_{i:04d}": float(value) for i, value in enumerate(sequence.mean(0))})
         row.update({f"videomae_std_{i:04d}": float(value) for i, value in enumerate(sequence.std(0))})
         rows.append(row)
-    with OUTPUT.open("w", newline="") as handle:
+    with output.open("w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=list(rows[0])); writer.writeheader(); writer.writerows(rows)
-    print(f"Merged {len(rows)} VideoMAE embeddings into {OUTPUT}")
+    print(f"Merged {len(rows)} VideoMAE embeddings into {output}")
 
 
 def main():

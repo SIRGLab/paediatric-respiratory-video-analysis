@@ -89,6 +89,16 @@ def bootstrap_rr(frame,n=BOOTSTRAPS):
     return {key:{"estimate":float(value),"ci_low":float(np.percentile(samples[key],2.5)),"ci_high":float(np.percentile(samples[key],97.5))} for key,value in point.items()}
 
 
+def average_children(frame):
+    frame["confidence_wob"] = (frame.probability_wob - frame.threshold).abs()
+    return frame.groupby("child_id", as_index=False).agg(
+        actual_wob=("actual_wob", "first"),
+        probability_wob=("probability_wob", "mean"),
+        predicted_wob=("predicted_wob", lambda x: int(x.mean() >= 0.5)),
+        confidence_wob=("confidence_wob", "mean"),
+    )
+
+
 def load_models():
     specifications={
         "Optical flow RF":("outputs/optical_flow_baseline/wob_tuned_predictions.csv",None),
@@ -101,12 +111,11 @@ def load_models():
     models={}
     for name,(path,condition) in specifications.items():
         frame=pd.read_csv(ROOT/path,dtype={"child_id":str})
-        if condition is not None:frame=frame[frame.condition==condition]
+        if condition is not None:frame=frame[frame.condition==condition].copy()
         required={"repeat","child_id","actual_wob","probability_wob","predicted_wob"}
         if not required.issubset(frame.columns):raise ValueError(f"Missing columns for {name}")
         if len(frame)!=3320:raise ValueError(f"Expected 3320 predictions for {name}, got {len(frame)}")
-        frame["confidence_wob"] = np.abs(frame["probability_wob"] - frame["threshold"])
-        averaged=frame.groupby("child_id",as_index=False).agg(actual_wob=("actual_wob","first"),probability_wob=("probability_wob","mean"),predicted_wob=("predicted_wob",lambda x:int(np.mean(x)>=0.5)),confidence_wob=("confidence_wob","mean"))
+        averaged = average_children(frame)
         models[name]=(frame,averaged)
     return models
 
@@ -116,6 +125,17 @@ def ece(y,p,bins=10):
     grouped=data.groupby("bin").agg(n=("y","size"),observed=("y","mean"),predicted=("p","mean")).reset_index()
     value=float(np.sum(grouped.n/len(data)*np.abs(grouped.observed-grouped.predicted)))
     return value,grouped
+
+
+def quality_scores(frame):
+    def robust_z(values):
+        values = np.asarray(values, float)
+        median = np.nanmedian(values)
+        scale = np.nanmedian(np.abs(values - median)) + 1e-9
+        return np.clip((values - median) / (1.4826 * scale), -3, 3)
+
+    return (robust_z(frame.blur_p10) - robust_z(frame.camera_motion_p90)
+            - robust_z(frame.dark_fraction_mean) - robust_z(frame.motion_contamination_ratio)) / 4
 
 
 def risk_coverage(y,p,decision,confidence,quality):
@@ -199,9 +219,7 @@ def main():
 
     # Transparent, label-independent quality proxy (larger means more reliable).
     quality_frame=metadata.set_index("child_id").loc[temporal.child_id]
-    def robust_good(values,higher_is_good):
-        values=np.asarray(values,float);median=np.nanmedian(values);scale=np.nanmedian(np.abs(values-median))+1e-9;z=np.clip((values-median)/(1.4826*scale),-3,3);return z if higher_is_good else -z
-    quality=(robust_good(quality_frame.blur_p10,True)+robust_good(quality_frame.camera_motion_p90,False)+robust_good(quality_frame.dark_fraction_mean,False)+robust_good(quality_frame.motion_contamination_ratio,False))/4
+    quality = quality_scores(quality_frame)
     risk=risk_coverage(temporal.actual_wob.to_numpy(int),temporal.probability_wob.to_numpy(float),temporal.predicted_wob.to_numpy(int),temporal.confidence_wob.to_numpy(float),quality);risk.to_csv(TABLES/"risk_coverage.csv",index=False)
     fig,axis=plt.subplots(figsize=(6,4));
     for method,group in risk.groupby("method"):axis.plot(group.coverage,group.balanced_error,marker="o",label=method.replace("_"," "))

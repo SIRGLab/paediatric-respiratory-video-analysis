@@ -29,7 +29,7 @@ def load(path, condition_column=None, condition=None):
     return frame.sort_values(["repeat", "child_id"]).reset_index(drop=True)
 
 
-def paired_auc(model, reference):
+def paired_auc(model, reference, rng=None):
     repeats = sorted(model.repeat.unique())
     children = reference[reference.repeat == repeats[0]][["child_id", "actual_wob"]].sort_values("child_id")
     y = children.actual_wob.to_numpy(int)
@@ -47,7 +47,8 @@ def paired_auc(model, reference):
         roc_auc_score(y, model_probabilities[repeat]) - roc_auc_score(y, reference_probabilities[repeat])
         for repeat in repeats
     ]))
-    rng = np.random.default_rng(SEED)
+    if rng is None:
+        rng = np.random.default_rng(SEED)
     samples = []
     for _ in range(BOOTSTRAPS):
         index = stratified_bootstrap_indices(y, rng)

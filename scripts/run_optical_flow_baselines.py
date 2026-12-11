@@ -130,9 +130,9 @@ def classifier(parameters, seed):
     )
 
 
-def run_wob(data, feature_columns):
-    outer = pd.read_csv(DERIVED / "splits" / "wob_outer.csv", dtype={"child_id": str})
-    inner = pd.read_csv(DERIVED / "splits" / "wob_inner.csv", dtype={"child_id": str})
+def run_wob(data, feature_columns, *, derived=DERIVED, out=OUT, repeats=None):
+    outer = pd.read_csv(derived / "splits" / "wob_outer.csv", dtype={"child_id": str})
+    inner = pd.read_csv(derived / "splits" / "wob_inner.csv", dtype={"child_id": str})
     indexed = data.set_index("child_id", drop=False)
     grid = [
         {"max_depth": depth, "min_samples_leaf": leaf}
@@ -140,7 +140,7 @@ def run_wob(data, feature_columns):
     ]
     prediction_rows = []
     fold_results = []
-    for repeat in sorted(outer["repeat"].unique()):
+    for repeat in sorted(outer["repeat"].unique()) if repeats is None else repeats:
         for outer_fold in sorted(outer.loc[outer["repeat"] == repeat, "outer_fold"].unique()):
             assignment = outer[(outer["repeat"] == repeat) & (outer["outer_fold"] == outer_fold)]
             train_ids = assignment.loc[assignment["partition"] == "train", "child_id"].tolist()
@@ -177,8 +177,8 @@ def run_wob(data, feature_columns):
                     "actual_wob": int(target), "probability_wob": float(estimate),
                 })
             print(f"WoB repeat {repeat} fold {outer_fold}: AUC={metrics['roc_auc']:.3f} PR={metrics['pr_auc']:.3f}", flush=True)
-    write_predictions(OUT / "wob_predictions.csv", prediction_rows)
-    write_predictions(OUT / "wob_fold_metrics.csv", fold_results)
+    write_predictions(out / "wob_predictions.csv", prediction_rows)
+    write_predictions(out / "wob_fold_metrics.csv", fold_results)
     metric_names = ["sensitivity", "specificity", "balanced_accuracy", "roc_auc", "pr_auc", "brier"]
     aggregate = {}
     for name in metric_names:
@@ -190,7 +190,7 @@ def run_wob(data, feature_columns):
         subset = [row for row in prediction_rows if row["repeat"] == repeat]
         repeat_metrics.append(wob_metrics([row["actual_wob"] for row in subset], [row["probability_wob"] for row in subset]))
     aggregate["pooled_by_repeat"] = {
-        name: {"mean": float(np.mean([row[name] for row in repeat_metrics])), "std": float(np.std([row[name] for row in repeat_metrics], ddof=1))}
+        name: {"mean": float(np.mean([row[name] for row in repeat_metrics])), "std": float(np.std([row[name] for row in repeat_metrics], ddof=1)) if len(repeat_metrics) > 1 else None}
         for name in metric_names
     }
     return {"aggregate": aggregate, "folds": fold_results, "repeat_metrics": repeat_metrics}

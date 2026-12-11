@@ -59,17 +59,17 @@ def model(depth, leaf, seed):
     )
 
 
-def main():
-    cohort = pd.read_csv(DERIVED / "cohort_manifest.csv", dtype={"child_id": str})
-    features = pd.read_csv(DERIVED / "optical_flow_features.csv", dtype={"child_id": str})
+def main(derived=DERIVED, out=OUT):
+    cohort = pd.read_csv(derived / "cohort_manifest.csv", dtype={"child_id": str})
+    features = pd.read_csv(derived / "optical_flow_features.csv", dtype={"child_id": str})
     data = cohort.merge(features, on="child_id", validate="one_to_one").set_index("child_id", drop=False)
     feature_columns = [column for column in features.columns if column not in {
         "child_id", "feature_version", "decoded_frames", "expected_frames",
         "sampled_frames", "source_fps", "effective_fps", "decode_fraction",
     }]
-    inner = pd.read_csv(DERIVED / "splits" / "wob_inner.csv", dtype={"child_id": str})
-    outer_predictions = pd.read_csv(OUT / "wob_predictions.csv", dtype={"child_id": str})
-    fold_settings = pd.read_csv(OUT / "wob_fold_metrics.csv")
+    inner = pd.read_csv(derived / "splits" / "wob_inner.csv", dtype={"child_id": str})
+    outer_predictions = pd.read_csv(out / "wob_predictions.csv", dtype={"child_id": str})
+    fold_settings = pd.read_csv(out / "wob_fold_metrics.csv")
     result_rows = []
     prediction_rows = []
     for setting in fold_settings.itertuples(index=False):
@@ -99,7 +99,7 @@ def main():
         print(f"repeat {repeat} fold {outer_fold}: threshold={threshold:.3f} sensitivity={fold_metric['sensitivity']:.3f} specificity={fold_metric['specificity']:.3f}", flush=True)
 
     for filename, rows in (("wob_tuned_fold_metrics.csv", result_rows), ("wob_tuned_predictions.csv", prediction_rows)):
-        with (OUT / filename).open("w", newline="", encoding="utf-8") as handle:
+        with (out / filename).open("w", newline="", encoding="utf-8") as handle:
             writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
             writer.writeheader(); writer.writerows(rows)
     repeat_metrics = []
@@ -119,8 +119,8 @@ def main():
             "brier": float(np.mean((subset.probability_wob - y) ** 2)),
         })
     names = ["sensitivity", "specificity", "balanced_accuracy", "roc_auc", "pr_auc", "brier"]
-    summary = {name: {"mean": float(np.mean([r[name] for r in repeat_metrics])), "std": float(np.std([r[name] for r in repeat_metrics], ddof=1))} for name in names}
-    with (OUT / "wob_tuned_summary.json").open("w", encoding="utf-8") as handle:
+    summary = {name: {"mean": float(np.mean([r[name] for r in repeat_metrics])), "std": float(np.std([r[name] for r in repeat_metrics], ddof=1)) if len(repeat_metrics) > 1 else None} for name in names}
+    with (out / "wob_tuned_summary.json").open("w", encoding="utf-8") as handle:
         json.dump({"pooled_by_repeat": repeat_metrics, "summary": summary}, handle, indent=2); handle.write("\n")
     print(json.dumps(summary, indent=2))
 

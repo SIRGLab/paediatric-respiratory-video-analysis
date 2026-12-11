@@ -27,6 +27,9 @@ STAGES = {
         "train_temporal_adapter.py",
         "analyze_and_report.py", "analyze_imci_rr.py", "publication_tables.py",
     ],
+    "age-sensitivity": ["run_age_sensitivity.py", "report_age_paired.py"],
+    "age-comparators": ["report_age_comparators.py"],
+    "replication-campaign": ["run_replication_campaign.py"],
     "agreement": ["build_manifests.py", "recession_agreement.py"],
     "extended": [
         "build_manifests.py",
@@ -77,6 +80,8 @@ def main():
         extra = []
         if args.stage in ("rr", "recorded-outcome", "prepare") and script in ("build_manifests.py", "validate_dataset.py"):
             extra = ["--cohort-only"]
+        if args.stage == "replication-campaign":
+            extra = ["--all"]
         if args.stage == "subgroups":
             extra = ["--subgroups-only"]
         if args.stage == "extended-public" and script == "analyze_extended_video_models.py":
