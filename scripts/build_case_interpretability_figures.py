@@ -189,7 +189,12 @@ def main():
     timeline = pd.read_csv(ROOT / "outputs/event_evidence/heldout_clip_timeline.csv", dtype={"child_id": str})
     predictions = pd.read_csv(ROOT / "outputs/temporal_adapter/predictions.csv", dtype={"child_id": str})
     guided = predictions[predictions.condition == "temporal_rr_guided"]
-    votes = guided.groupby("child_id").predicted_wob.agg(["count","mean"])
+    if guided.duplicated(["child_id", "repeat"]).any():
+        raise ValueError("Expected one held-out prediction per child and repeat")
+    votes = guided.groupby("child_id").agg(
+        count=("repeat", "nunique"), mean=("predicted_wob", "mean"),
+        probability=("probability_wob", "mean"),
+    )
     status = []
     for group in cases.values():
         for row in group:
@@ -199,7 +204,11 @@ def main():
             decision = votes.loc[child,"mean"] >= 0.5
             correct = decision == manifest.loc[child,"wob_binary"]
             row[2] = ("True " if correct else "False ") + ("positive" if decision else "negative")
-            status.append({"case":label, "manuscript":original, "refit":row[2], "positive_votes":round(10*votes.loc[child,"mean"])})
+            status.append({
+                "case": label, "manuscript": original, "refit": row[2],
+                "positive_votes": round(10 * votes.loc[child, "mean"]),
+                "mean_calibrated_probability": float(votes.loc[child, "probability"]),
+            })
     (FIGURES.parent/"case_decision_check.json").write_text(json.dumps(status,indent=2)+"\n")
     build("Illustrative held-out case interpretation", cases["main"], "illustrative_tp_fn", manifest, timeline)
     build("Supplementary held-out case interpretation", cases["supplement"], "figure_s1_case_interpretability", manifest, timeline)

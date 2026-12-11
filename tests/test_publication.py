@@ -43,6 +43,40 @@ class PublicationTests(unittest.TestCase):
         self.assertNotIn("build_figure1_clinical_frames", output.getvalue())
         self.assertIn("build_lancet_paper_assets.py --paper-docx", output.getvalue())
 
+    def test_odt_uses_image_at_figure_one_caption(self):
+        from zipfile import ZipFile
+        from manuscript_workflow import workflow_image
+        xml = """<office:document-content
+          xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+          xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+          xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
+          xmlns:xlink="http://www.w3.org/1999/xlink">
+          <office:body><office:text><text:p><draw:image xlink:href="media/workflow.png"/></text:p>
+          <text:p>Figure 1: Workflow</text:p></office:text></office:body></office:document-content>"""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "paper.odt"
+            with ZipFile(path, "w") as archive:
+                archive.writestr("content.xml", xml)
+                archive.writestr("media/workflow.png", b"synthetic image")
+            self.assertEqual(workflow_image(path), b"synthetic image")
+
+    def test_public_comparators_do_not_require_annotations(self):
+        stage = run_pipeline.STAGES["extended-public"]
+        self.assertIn("analyze_extended_video_models.py", stage)
+        self.assertIn("analyze_dense_whole_video.py", stage)
+        self.assertNotIn("build_manifests.py", stage)
+        self.assertNotIn("train_sign_guided_mil.py", stage)
+
+    def test_refit_check_fails_for_missing_outputs(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as directory:
+            checked = subprocess.run(
+                [sys.executable, str(ROOT / "tools/verify_refit.py"), "--outputs", directory],
+                capture_output=True, text=True)
+        self.assertEqual(checked.returncode, 1)
+        self.assertIn("rr incomplete", checked.stderr)
+        self.assertIn("extended incomplete", checked.stderr)
+
     def test_agreement_metrics_use_recorded_wob_as_reference(self):
         from recession_agreement import estimates
         actual = np.array([1, 1, 1, 0, 0], dtype=bool)

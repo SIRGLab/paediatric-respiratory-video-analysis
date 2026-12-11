@@ -2,7 +2,7 @@
 
 ## Source dataset
 
-The source study is *Video Dataset for Respiratory Rate Counting in Children*, version 1, Mendeley Data, DOI [10.17632/72dd3rkttf.1](https://doi.org/10.17632/72dd3rkttf.1). Obtain the files directly from the custodian and check the stated licence and conditions. No dataset download is triggered by this code.
+The source study is *Video Dataset for Respiratory Rate Counting in Children*, Mendeley Data, [version 2 (DOI 10.17632/72dd3rkttf.2)](https://doi.org/10.17632/72dd3rkttf.2). The manuscript cites version 1. Its bulk download contains 331 MP4 files and a missing-video note for one of the 332 Stata rows. Version 2 supplies all 332 recordings; the other 331 videos and the Stata table match version 2 checksums. Obtain the files directly from the custodian and check the stated licence and conditions. No dataset download is triggered by this code.
 
 The repository does not redistribute recordings, frames, individual filenames or identifiers, clinical records, annotations, features, or child-level predictions. Keep these on an appropriately secured local research system. Do not attach them to GitHub issues or pull requests. De-identification alone does not establish permission to republish an image.
 
@@ -32,7 +32,7 @@ PowerShell equivalent:
 $env:BREATHING_ANNOTATIONS = 'C:\authorised\local\path\annotations.xlsx'
 ```
 
-The `prepare`, `primary`, `rr` and `recorded-outcome` stages use the public cohort. The `extended` and `agreement` stages additionally build the local annotation manifest from the private workbook.
+The `prepare`, `primary`, `rr` and `recorded-outcome` stages use the public cohort. After `primary`, `extended-public` runs the public comparator models. The `extended` and `agreement` stages additionally build the local annotation manifest from the private workbook.
 
 ## Outcomes
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Bootstrap the extended video-only experiments against the locked model."""
 
+import argparse
 from pathlib import Path
 
 import numpy as np
@@ -58,14 +59,13 @@ def paired_auc(model, reference):
     return point, float(np.percentile(samples, 2.5)), float(np.percentile(samples, 97.5))
 
 
-def main():
+def main(public_only=False):
     OUT.mkdir(parents=True, exist_ok=True)
     models = {
         "Locked temporal RR-guided": load(
             "outputs/temporal_adapter/predictions.csv", "condition", "temporal_rr_guided"
         ),
         "Frozen VideoMAE-base": load("outputs/frozen_videomae_baseline/wob_predictions.csv"),
-        "Sign-guided quality-aware MIL": load("outputs/sign_guided_mil/predictions.csv"),
         "Anatomy-normalized zones": load(
             "outputs/torso_zone_ablations/predictions.csv", "feature_set", "torso_zones"
         ),
@@ -73,6 +73,8 @@ def main():
             "outputs/torso_zone_ablations/predictions.csv", "feature_set", "optical_plus_torso"
         ),
     }
+    if not public_only:
+        models["Sign-guided quality-aware MIL"] = load("outputs/sign_guided_mil/predictions.csv")
     rows = []
     for name, frame in models.items():
         result = bootstrap_repeated_classification(frame, n=BOOTSTRAPS)
@@ -112,4 +114,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--public-only", action="store_true")
+    main(parser.parse_args().public_only)

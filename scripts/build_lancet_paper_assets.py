@@ -387,6 +387,8 @@ def make_wob_figure() -> None:
     core = pd.read_csv(ROOT / "outputs/paper/tables/model_comparison.csv")
     core = core[["model", "roc_auc", "roc_auc_ci"]].rename(columns={"roc_auc": "estimate", "roc_auc_ci": "ci"})
     extended = pd.read_csv(ROOT / "outputs/paper/tables/extended_video_results.csv")
+    if "Sign-guided quality-aware MIL" not in set(extended.model):
+        raise ValueError("The complete Figure 3 requires the sign-guided analysis from --stage extended")
     extended = extended[["model", "roc_auc_estimate", "roc_auc_ci_low", "roc_auc_ci_high"]]
     extended["estimate"] = extended.roc_auc_estimate
     extended["ci"] = extended.apply(lambda r: f"{r.roc_auc_ci_low:.3f}-{r.roc_auc_ci_high:.3f}", axis=1)
@@ -478,10 +480,41 @@ def subgroup_auc_intervals(frame):
     return result
 
 
-def main(paper_docx=None) -> None:
+def make_subgroup_figure(result):
+    """Plot the subgroup estimates referenced in section 3.4 of the revised paper."""
+    fig, axis = plt.subplots(figsize=(7.2, 5.2))
+    positions = np.arange(len(result))
+    axis.hlines(positions, result.ci_low, result.ci_high, color=BLUE)
+    axis.scatter(result.auc, positions, color=BLUE, zorder=3)
+    axis.axvline(0.5, color=GREY, linestyle="--", linewidth=1)
+    labels = [f"{row.level} ({row.positives}/{row.n})" for row in result.itertuples()]
+    axis.set_yticks(positions, labels)
+    axis.invert_yaxis()
+    axis.set(xlim=(0, 1), xlabel="Mean ROC AUC across repeats (95% CI)",
+             ylabel="Subgroup (recorded WOB / children)")
+    fig.tight_layout()
+    save(fig, "figure4_wob_subgroups")
+
+
+def build_subgroups():
+    from report_temporal import validate_predictions
+
+    predictions = pd.read_csv(ROOT / "outputs/temporal_adapter/predictions.csv",
+                              dtype={"child_id": str}, float_precision="round_trip")
+    selected = predictions[predictions.condition == "temporal_rr_guided"]
+    cohort = pd.read_csv(DERIVED / "cohort_manifest.csv", dtype={"child_id": str}).set_index("child_id")
+    outer = pd.read_csv(DERIVED / "splits/wob_outer.csv", dtype={"child_id": str})
+    validate_predictions(selected, outer[outer.partition == "test"], cohort)
+    make_subgroup_figure(subgroup_auc_intervals(selected))
+
+
+def main(paper_docx=None, subgroups_only=False) -> None:
     FIGURES.mkdir(parents=True, exist_ok=True)
     TABLES.mkdir(parents=True, exist_ok=True)
     set_style()
+    if subgroups_only:
+        build_subgroups()
+        return
     if paper_docx:
         from manuscript_workflow import export_workflow
         export_workflow(paper_docx, FIGURES)
@@ -489,8 +522,7 @@ def main(paper_docx=None) -> None:
         make_pipeline_figure()
     make_rr_figure()
     make_wob_figure()
-    temporal = load_core_models()["Temporal RR-guided"]
-    subgroup_auc_intervals(temporal)
+    build_subgroups()
     manifest = {
         "privacy": "Figure 1 contains face-excluded study crops when supplied. Figures 2 and 3 summarise model results.",
         "figures": sorted(path.name for path in FIGURES.glob("figure*.pdf")),
@@ -506,4 +538,6 @@ if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--paper-docx", type=Path)
-    main(parser.parse_args().paper_docx)
+    parser.add_argument("--subgroups-only", action="store_true")
+    args = parser.parse_args()
+    main(args.paper_docx, args.subgroups_only)

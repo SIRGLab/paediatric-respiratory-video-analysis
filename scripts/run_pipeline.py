@@ -36,9 +36,17 @@ STAGES = {
         "extract_dense_r3d18_embeddings.py", "run_dense_whole_video_mil.py",
         "analyze_dense_whole_video.py", "run_context_fusion.py", "analyze_context_fusion.py",
     ],
+    "subgroups": ["build_lancet_paper_assets.py"],
     "figures": ["build_figure1_clinical_frames.py", "build_lancet_paper_assets.py"],
     "cases": ["match_case_panels.py", "build_case_interpretability_figures.py"],
 }
+
+
+# All extended comparisons except the sign-guided model use the public cohort.
+STAGES["extended-public"] = [
+    script for script in STAGES["extended"]
+    if script not in ("build_manifests.py", "train_sign_guided_mil.py", "build_event_evidence_outputs.py")
+]
 
 
 def main():
@@ -46,10 +54,10 @@ def main():
     parser.add_argument("--stage", choices=STAGES, required=True)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--reference-archive", type=Path, help="Manuscript ZIP containing the original figure PDFs")
-    parser.add_argument("--paper-docx", type=Path, help="Use the exact embedded Figure 1 from the local Word manuscript")
+    parser.add_argument("--paper-docx", "--manuscript", type=Path, help="Use Figure 1 embedded in a local DOCX or ODT manuscript")
     args = parser.parse_args()
     if args.paper_docx and (args.stage != "figures" or args.reference_archive):
-        parser.error("--paper-docx is for the figures stage and selects the Word source")
+        parser.error("--paper-docx is for the figures stage and selects the manuscript source")
     if args.stage == "cases" and not args.reference_archive and not args.dry_run:
         parser.error("--stage cases requires --reference-archive")
     for script in STAGES[args.stage]:
@@ -61,6 +69,10 @@ def main():
         extra = []
         if args.stage in ("rr", "recorded-outcome", "prepare") and script in ("build_manifests.py", "validate_dataset.py"):
             extra = ["--cohort-only"]
+        if args.stage == "subgroups":
+            extra = ["--subgroups-only"]
+        if args.stage == "extended-public" and script == "analyze_extended_video_models.py":
+            extra = ["--public-only"]
         if args.paper_docx and script == "build_lancet_paper_assets.py":
             extra = ["--paper-docx", str(args.paper_docx.resolve())]
         if args.reference_archive and script == "match_case_panels.py":

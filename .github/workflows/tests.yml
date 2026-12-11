@@ -35,6 +35,8 @@ jobs:
           python scripts/run_pipeline.py --stage prepare --dry-run
           python scripts/run_pipeline.py --stage primary --dry-run
           python scripts/run_pipeline.py --stage extended --dry-run
+          python scripts/run_pipeline.py --stage extended-public --dry-run
+          python scripts/run_pipeline.py --stage subgroups --dry-run
           python scripts/run_pipeline.py --stage rr --dry-run
           python scripts/run_pipeline.py --stage recorded-outcome --dry-run
           python scripts/run_pipeline.py --stage figures --dry-run

@@ -8,11 +8,34 @@ from PIL import Image
 from io import BytesIO
 
 
+def odt_workflow(archive):
+    ns = "urn:oasis:names:tc:opendocument:xmlns:"
+    text_ns = "{" + ns + "text:1.0}"
+    body = ET.fromstring(archive.read("content.xml")).find(".//{" + ns + "office:1.0}text")
+    previous = []
+    for paragraph in body.iter(text_ns + "p"):
+        caption = "".join(paragraph.itertext()).strip()
+        images = [image.get("{http://www.w3.org/1999/xlink}href", "")
+                  for image in paragraph.iter("{" + ns + "drawing:1.0}image")]
+        if re.match(r"Figure\s+1\s*[:.]", caption, flags=re.I):
+            candidates = images or previous
+            if len(candidates) == 1:
+                path = PurePosixPath(candidates[0])
+                if path.parts and path.parts[0] in ("Pictures", "media") and ".." not in path.parts:
+                    return archive.read(str(path))
+            break
+        if images or caption:
+            previous = images
+    raise ValueError("Expected one embedded image immediately before the Figure 1 caption")
+
+
 def workflow_image(docx):
     w = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
     a = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
     r = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
     with ZipFile(docx) as archive:
+        if "content.xml" in archive.namelist():
+            return odt_workflow(archive)
         root = ET.fromstring(archive.read("word/document.xml"))
         for parent in root.iter():
             for child in list(parent):

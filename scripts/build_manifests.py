@@ -44,7 +44,8 @@ def excel_sheet(path: Path, sheet_name: str):
                 break
         if sheet_target is None:
             raise ValueError(f"Missing sheet: {sheet_name}")
-        member = sheet_target if sheet_target.startswith("xl/") else "xl/" + sheet_target.lstrip("/")
+        sheet_target = sheet_target.lstrip("/")
+        member = sheet_target if sheet_target.startswith("xl/") else "xl/" + sheet_target
         worksheet = ET.fromstring(archive.read(member))
         rows = {}
         for cell in worksheet.iter(f"{{{NS}}}c"):
@@ -111,7 +112,7 @@ def main(cohort_only=False):
     paths = list(RAW.rglob("*.mp4"))
     videos = {path.stem: path for path in paths}
     if len(paths) != len(videos) or len(paths) != len(cohort):
-        raise ValueError("Expected one uniquely named video per cohort row")
+        raise ValueError(f"Found {len(paths)} videos for {len(cohort)} cohort rows. Use the complete Mendeley version 2 deposit (see docs/DATA.md).")
 
     records = []
     for row in cohort.to_dict("records"):

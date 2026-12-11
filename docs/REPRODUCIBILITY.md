@@ -14,6 +14,8 @@ RR evaluation holds out each facility once. Each of the 332 children contributes
 
 For the recorded outcome, the master seed is `20260829`. Ten repeats each have five outer folds and four inner folds. A child appears once in the outer test partitions per repeat. The temporal network trains only on inner-fit children. Inner validation determines early stopping, calibration and the operating threshold. The additional RR loss carries a fixed weight of 0.5. The no-RR comparison uses zero. The test predictions are pooled within each repeat, the ten metrics are averaged, and 2,000 stratified child-bootstrap samples produce percentile confidence intervals.
 
+The continuous RR and IMCI confidence intervals resample whole children without stratification. The separate clinical-context comparison also uses whole-child resampling and a sensitivity-constrained threshold. The class-stratified procedure above applies to the main recorded-WOB model comparisons.
+
 The separately described recession-agreement method resamples 50 paired video assessments 10,000 times. Preserve source Stata row order when recreating split files. Use a separate working directory for each dataset, software version or change in feature settings. Per-video feature caches are reused, and fitted analyses replace their own generated outputs.
 
 ## Full analysis and figures
@@ -27,7 +29,7 @@ python -m pip install -r requirements-videomae.txt
 python scripts/run_pipeline.py --stage prepare
 python scripts/run_pipeline.py --stage primary
 python scripts/run_pipeline.py --stage extended
-python scripts/run_pipeline.py --stage figures --paper-docx manuscript.docx
+python scripts/run_pipeline.py --stage figures --manuscript manuscript.odt
 ```
 
 `prepare` and `primary` use only the source videos and Stata table. The extended stage reads the authorised workbook to train the sign-guided comparator. Use `--stage rr` or `--stage recorded-outcome` for either main endpoint alone.
@@ -40,14 +42,27 @@ python scripts/run_pipeline.py --stage figures --paper-docx manuscript.docx
 | Table S2 | Paired ROC-AUC differences with comparator minus selected model as the sign convention. The main-model analysis outputs selected minus comparator, so reverse both the sign and the interval endpoints when comparing. |
 | Table S3 | RR error by facility, reference-rate band, age group and sex. |
 | Table S4 | Raw and calibrated Brier scores, ten-quantile expected calibration errors and ROC AUC. |
-| Figure 1 | The Word option copies the embedded PNG exactly. To regenerate from the drawing code and local clinical panels, supply the original reference ZIP with `--reference-archive`. |
+| Figure 1 | The manuscript option extracts the caption-linked PNG from ODT or DOCX. To regenerate from the drawing code and local clinical panels, supply the original reference ZIP with `--reference-archive`. |
 | Additional analyses | The primary and extended stages generate the risk–coverage, clinical context and dense-versus-selected comparisons. The figures stage writes recorded-WOB subgroup AUCs and intervals. |
 
 The executable recession-agreement method uses the workbook's derived recession endpoint and the recorded WOB outcome. Run `python scripts/run_pipeline.py --stage agreement` with an authorised workbook. The revised Results contain no numerical estimate for this comparison.
 
-The supplement describes four illustrative cases, including the false positive and true negative in the Figure S1 caption. To reconstruct their selection, run `python scripts/run_pipeline.py --stage cases --reference-archive /path/to/original-figures.zip` after the extended stage. The historical archive supplies the two local case-panel PDFs. The renderer calculates flow at 160 pixels wide within the selected interval and then resizes it for display. It writes the supplementary pair and the other two examples locally. The supplied Word version embeds Figures 1–3.
+The supplement describes four illustrative cases, including the false positive and true negative in the Figure S1 caption. To reconstruct their selection, run `python scripts/run_pipeline.py --stage cases --reference-archive /path/to/original-figures.zip` after the extended stage. The historical archive supplies the two local case-panel PDFs. The renderer calculates flow at 160 pixels wide within the selected interval and then resizes it for display. It writes the supplementary pair and the other two examples locally. The supplied ODT embeds Figures 1–3. It refers to Figures 4 and 5 and includes the caption for Figure S1, but contains none of those three images. The subgroup stage regenerates a plot of the repeated-CV AUCs for section 3.4. The historical artwork for Figure 4 cannot be compared from this manuscript.
 
 ## Verification
+
+Use a fresh checkout or output tree for each run. After preparing the public cohort and running `primary`, use `extended-public` for VideoMAE, the regional models, dense MIL and clinical context. The full `extended` stage includes sign supervision from the workbook. Run `subgroups` after training the temporal model, or run the full figures stage after all comparators.
+
+```sh
+python tools/verify_refit.py --section rr
+python tools/verify_refit.py --section primary
+python tools/verify_refit.py --section extended-public
+python tools/verify_refit.py --section subgroups
+# After full extended, figures and cases with their original inputs:
+python tools/verify_refit.py
+```
+
+Each command compares generated outputs with the reported values at the paper’s displayed precision and returns a nonzero exit status for missing results or discrepancies. `tools/check_results.py` checks consistency within the distributed reference tables. The two commands answer different questions.
 
 The full-cohort RR refit reproduced all 332 saved predictions to within 10⁻¹² breaths/min and all four IMCI classification rows. The stored splitting configuration reproduces the 996 facility assignments, 16,600 outer-fold rows and 53,120 inner-fold rows. WOB estimates distributed in this release come from the manuscript. Running the model locally generates new predictions. [RR check](../results/rr_reproduction.json) · [IMCI counts](../results/imci_rr_classification.csv)
 
