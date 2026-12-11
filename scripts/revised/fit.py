@@ -10,7 +10,7 @@ import pandas as pd
 
 from sklearn.metrics import average_precision_score
 
-from motion import read_bag, head
+from motion import video_design, head
 from rates import track_design, fit_correction
 from paired import stats, bootstrap_weights
 
@@ -48,22 +48,7 @@ def make_inputs(study, work, cohort):
         .loc[ids]
     )
     cadence, correction, _ = track_design(tracks, flows)
-    projection = np.linalg.qr(np.random.default_rng(3011).normal(size=(512, 64)))[
-        0
-    ].astype("f4")
-    pooled, motion = [], []
-    for child, rate in zip(ids, cadence):
-        features, _ = read_bag(work / "traces" / (child + ".npz"), rate)
-        with np.load(
-            study / "artifacts/features/r3d18_dense_contiguous_v1" / (child + ".npz")
-        ) as cache:
-            sequence = cache["sequence"].astype("f4") @ projection
-        pooled.append(np.r_[sequence.mean(axis=0), sequence.std(axis=0)])
-        motion.append(features)
-    motion = np.stack(motion)
-    video = np.column_stack(
-        [pooled, np.median(motion, axis=1), np.quantile(motion, 0.90, axis=1)]
-    )
+    video = video_design(study, work, ids, cadence)
     if len(ids) != 332 or not ids.is_unique or not np.isfinite(video).all():
         raise ValueError("Expected a complete 332-child feature matrix")
     return cadence, correction, video

@@ -4,7 +4,7 @@ type: software
 title: "Paediatric respiratory video analysis"
 authors:
   - name: "SIRGLab contributors"
-version: 2.0.3
+version: 2.0.4
 date-released: 2026-12-11
 url: "https://github.com/SIRGLab/paediatric-respiratory-video-analysis"
 repository-code: "https://github.com/SIRGLab/paediatric-respiratory-video-analysis"

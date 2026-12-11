@@ -156,6 +156,30 @@ def rate_profile(tracker, crop, fs):
     return times, evidence, result, recovered
 
 
+def example_log_odds(study, work, cohort, rr, child, expected):
+    """Recover exact grouped model terms for one facility-held-out prediction."""
+    from motion import head, video_design
+    from scipy.special import expit
+
+    development = cohort[cohort.facility_code != child.facility_code]
+    ids = development.index.append(pd.Index([child.name]))
+    x = video_design(study, work, ids, rr.loc[ids, "ridge_median"].to_numpy())
+    y = cohort.loc[ids, "wob_binary"].to_numpy()
+    fit = head(x, y, np.arange(len(development)))
+    scaled = fit[0].transform(x[-1:])[0]
+    contributions = scaled * fit[1].coef_[0]
+    if contributions.shape != (168,):
+        raise ValueError("Expected 128 clip summaries and 40 motion descriptors")
+    terms = np.array(
+        [fit[1].intercept_[0], contributions[:128].sum(), contributions[128:].sum()]
+    )
+    if not np.isclose(expit(terms.sum()), expected, rtol=0, atol=1e-7):
+        raise ValueError(
+            "Illustrated contributions disagree with the saved held-out prediction"
+        )
+    return terms
+
+
 def draw_pipeline(study, work, out, c, rr, predictions, tracker):
     child = c.sort_index().iloc[len(c) // 2]
     with np.load(work / "traces" / (child.name + ".npz")) as data:
@@ -186,6 +210,7 @@ def draw_pipeline(study, work, out, c, rr, predictions, tracker):
         .set_index("child_id")
         .loc[child.name]
     )
+    terms = example_log_odds(study, work, c, rr, child, case.direct_video)
     fig = plt.figure(figsize=(7.5, 5.35))
     canvas = fig.add_axes([0, 0, 1, 1], zorder=-1)
     canvas.set(xlim=(0, 1), ylim=(0, 1))
@@ -246,13 +271,6 @@ def draw_pipeline(study, work, out, c, rr, predictions, tracker):
                 shrinkB=0,
             )
         )
-
-    def output(x, y, title, value, unit, observed, accent, tint, edge):
-        box(x, y, 0.184, 0.245, tint, edge, shadow=True)
-        label(x + 0.014, y + 0.210, title, 9.1, accent, True)
-        label(x + 0.014, y + 0.141, value, 22, accent, True)
-        label(x + 0.015, y + 0.088, unit, 8.7)
-        label(x + 0.015, y + 0.034, observed, 8.2, grey)
 
     # Images, spectra and encoder features are real measurements. Only the four
     # shaded encoder stages are schematic, with their channel widths labelled.
@@ -346,17 +364,40 @@ def draw_pipeline(study, work, out, c, rr, predictions, tracker):
     label(0.511, 0.568, "Brighter colours show stronger rhythm", 7.5, grey)
     label(0.511, 0.533, "12 tracks feed the rate correction", 7.65, grey)
     arrow([(0.755, 0.768), (0.794, 0.768)])
-    output(
-        0.801,
-        0.642,
-        "Respiratory rate",
-        f"{example.ridge_corrected:.1f}",
-        "breaths/min",
-        f"Expert count: {example.actual_rr:g}",
-        copper,
-        "#f7ece2",
-        "#d7bba2",
+    # One unfilled handset outline. All numbers are offline held-out estimates.
+    # The screen shows how a reader might see the two outputs together.
+    canvas.add_patch(
+        FancyBboxPatch(
+            (0.801, 0.211),
+            0.186,
+            0.610,
+            boxstyle="round,pad=0,rounding_size=.020",
+            linewidth=1.35,
+            edgecolor=ink,
+            facecolor="white",
+        )
     )
+    canvas.plot(
+        [0.870, 0.916], [0.800, 0.800], color=ink, lw=2.6, solid_capstyle="round"
+    )
+    canvas.plot(
+        [0.988, 0.988], [0.608, 0.666], color=ink, lw=1.65, solid_capstyle="round"
+    )
+    canvas.plot([0.815, 0.973], [0.550, 0.550], color="#c6bfc8", lw=0.65)
+    canvas.plot(
+        [0.865, 0.925], [0.232, 0.232], color=ink, lw=1.65, solid_capstyle="round"
+    )
+    label(0.814, 0.756, "Respiratory rate", 8.6, copper, True)
+    label(0.814, 0.683, f"{example.ridge_corrected:.1f}", 21, ink, True)
+    label(0.815, 0.628, "breaths/min", 8.1, grey)
+    label(0.815, 0.583, f"Expert count: {example.actual_rr:g}", 7.7, grey)
+    label(0.814, 0.507, "Difficult breathing", 8.4, indigo, True)
+    label(0.814, 0.442, f"{case.direct_video:.2f}", 20, ink, True)
+    label(0.815, 0.396, "Raw video score", 7.9, grey)
+    label(0.815, 0.338, f"Development cut-off: {case.threshold:.2f}", 7.6, ink)
+    recorded = "yes" if int(child.wob_binary) else "no"
+    label(0.815, 0.293, f"Provider recorded: {recorded}", 7.5, grey)
+    label(0.894, 0.179, "Illustrative phone display", 7.6, grey, ha="center")
 
     # Paths only use the gap between the evidence and the schematic below.
     arrow([(0.107, 0.563), (0.107, 0.455)])
@@ -426,15 +467,9 @@ def draw_pipeline(study, work, out, c, rr, predictions, tracker):
         )
         if j < 3:
             arrow([(x + width + dx + 0.006, 0.274), (x + 0.096, 0.274)])
-    label(0.034, 0.157, "Channels per stage, two residual blocks each", 8, grey)
-    label(0.034, 0.124, "Global pooling gives 512 values per clip", 8.1, ink, True)
-
-    arrow([(0.493, 0.27), (0.516, 0.27)])
-    box(0.523, 0.099, 0.235, 0.326, "#faf8f5", "#cecad0")
-    label(0.536, 0.391, "Combine features", 9.8, ink, True)
-    # A measured feature matrix illustrates the projection. It is coded by
-    # sign with midpoint zero, independently of the two motion colour scales.
-    act = axes(fig, [0.537, 0.294, 0.205, 0.057])
+    label(0.034, 0.166, "Channels per stage", 7.8, grey)
+    label(0.034, 0.126, "512 values per clip", 8.1, ink, True)
+    act = axes(fig, [0.259, 0.152, 0.211, 0.031])
     lim = np.quantile(np.abs(latent), 0.99)
     act.pcolormesh(
         time,
@@ -447,24 +482,43 @@ def draw_pipeline(study, work, out, c, rr, predictions, tracker):
         rasterized=True,
     )
     act.axis("off")
-    label(0.536, 0.269, "64 features (rows) by clip (columns)", 7.5, grey)
-    label(0.536, 0.243, "Purple is low, gold is high", 7.5, grey)
-    label(0.536, 0.200, "128 clip summaries", 8.5, indigo, True)
-    label(0.536, 0.167, "40 motion features", 8.5, copper, True)
-    label(0.536, 0.121, "L2 logistic regression", 8.4, ink, True)
-    arrow([(0.762, 0.27), (0.794, 0.27)])
-    recorded = "yes" if int(child.wob_binary) else "no"
-    output(
-        0.801,
-        0.153,
-        "Difficult breathing",
-        f"{case.direct_video:.2f}",
-        "Raw video score",
-        f"Provider recorded: {recorded}",
-        indigo,
-        "#ece9f2",
-        "#c2bacf",
-    )
+    label(0.260, 0.126, "64 projected features by clip", 7.55, grey)
+
+    arrow([(0.492, 0.270), (0.510, 0.270)])
+    box(0.516, 0.086, 0.244, 0.337, "#ffffff", "#d2cdd4")
+    label(0.527, 0.393, "E", 12, indigo, True)
+    label(0.550, 0.393, "Difficult-breathing classifier", 8.6, ink, True)
+    label(0.528, 0.352, "Terms in this child's log odds", 7.9, grey)
+    # Signed group sums are on an additive scale. Thin connectors carry each
+    # cumulative logit forward, and all bar lengths use the same horizontal scale.
+    cumulative = np.r_[0, np.cumsum(terms)]
+    left, right = 0.528, 0.745
+
+    def term_x(value):
+        low = min(0, cumulative.min())
+        high = max(0, cumulative.max())
+        return left + (value - low) / max(high - low, 0.001) * (right - left)
+
+    for j, (name, amount, color) in enumerate(
+        zip(
+            ["Intercept", "128 clip features", "40 motion features"],
+            terms,
+            [grey, indigo, copper],
+        )
+    ):
+        y = 0.320 - j * 0.063
+        label(left, y, name, 7.9, ink)
+        label(right, y, f"{amount:.3f}", 8.1, color, True, ha="right")
+        x0, x1 = term_x(cumulative[j]), term_x(cumulative[j + 1])
+        canvas.plot(
+            [x0, x1], [y - 0.022, y - 0.022], color=color, lw=3.1, solid_capstyle="butt"
+        )
+        if j < 2:
+            canvas.plot([x1, x1], [y - 0.024, y - 0.042], color="#9c969f", lw=0.55)
+    label(left, 0.142, "Total log odds", 8.2, ink, True)
+    label(right, 0.142, f"{sum(terms):.3f}", 8.2, ink, True, ha="right")
+    label(left, 0.105, "Logistic transform gives the score", 7.35, grey)
+    arrow([(0.764, 0.270), (0.781, 0.270), (0.781, 0.442), (0.796, 0.442)])
 
     label(
         0.985,
@@ -482,7 +536,7 @@ def draw_pipeline(study, work, out, c, rr, predictions, tracker):
 
 
 def draw_rr(out, c, rr):
-    frame = rr.join(c[["facility_code"]])
+    frame = rr.join(c[["facility_code", "age"]], validate="one_to_one")
     reference = frame.actual_rr.to_numpy()
     predicted = frame.ridge_corrected.to_numpy()
     errors = predicted - reference
@@ -494,11 +548,11 @@ def draw_rr(out, c, rr):
     paired_change = tracker_errors - forest_errors
     sites = frame.facility_code.to_numpy()
 
-    fig = plt.figure(figsize=(7.0, 5.4))
-    header(fig, 0.028, 0.953, "A", "Predicted and reference rates")
-    header(fig, 0.519, 0.953, "B", "Bland–Altman agreement")
-    agreement = axes(fig, [0.095, 0.569, 0.366, 0.291])
-    bland_altman = axes(fig, [0.585, 0.569, 0.374, 0.291])
+    fig = plt.figure(figsize=(7.0, 6.65))
+    header(fig, 0.028, 0.961, "A", "Predicted and reference rates")
+    header(fig, 0.519, 0.961, "B", "Bland–Altman agreement")
+    agreement = axes(fig, [0.095, 0.650, 0.366, 0.236])
+    bland_altman = axes(fig, [0.585, 0.650, 0.374, 0.236])
     for site, (label, color, marker) in SITE.items():
         select = sites == site
         agreement.scatter(
@@ -542,13 +596,13 @@ def draw_rr(out, c, rr):
     fig.legend(
         *agreement.get_legend_handles_labels(),
         loc="upper center",
-        bbox_to_anchor=(0.5, 0.928),
+        bbox_to_anchor=(0.5, 0.942),
         ncol=3,
         handletextpad=0.0,
         columnspacing=1.8,
     )
-    header(fig, 0.028, 0.416, "C", "Mean absolute error")
-    header(fig, 0.519, 0.416, "D", "Paired change in absolute error")
+    header(fig, 0.028, 0.526, "C", "Mean absolute error")
+    header(fig, 0.519, 0.526, "D", "Paired change in absolute error")
     rate_groups = [
         ("<40", reference < 40),
         ("40–59", (reference >= 40) & (reference < 60)),
@@ -559,7 +613,7 @@ def draw_rr(out, c, rr):
         + [(label, sites == site) for site, (label, _, _) in SITE.items()]
         + [(f"RR {label}", select) for label, select in rate_groups]
     )
-    group_axes = axes(fig, [0.134, 0.093, 0.325, 0.263])
+    group_axes = axes(fig, [0.134, 0.263, 0.325, 0.214])
     positions = [0, 1.35, 2.35, 3.35, 4.7, 5.7, 6.7]
     for i, ((_, select), row) in enumerate(zip(groups, positions)):
         forest = forest_errors[select].mean()
@@ -604,7 +658,7 @@ def draw_rr(out, c, rr):
         borderaxespad=0,
     )
 
-    distribution = axes(fig, [0.585, 0.093, 0.374, 0.263])
+    distribution = axes(fig, [0.585, 0.263, 0.374, 0.214])
     rng = np.random.default_rng(875)
     for x, (_, select) in enumerate(rate_groups):
         values = paired_change[select]
@@ -655,6 +709,57 @@ def draw_rr(out, c, rr):
         color=MUTED,
         size=8.0,
     )
+    header(
+        fig,
+        0.028,
+        0.158,
+        "E",
+        "Paired classifications at the age-specific fast-breathing threshold",
+    )
+    cutoff = np.select([frame.age < 2, frame.age < 12], [60, 50], default=40)
+    actual_fast = reference >= cutoff
+    tracker_correct = (predicted >= cutoff) == actual_fast
+    forest_correct = (frame.paper_forest.to_numpy() >= cutoff) == actual_fast
+    columns = [
+        ("Both correct", 0.39, tracker_correct & forest_correct, INK),
+        ("Forest error corrected", 0.576, tracker_correct & ~forest_correct, INDIGO),
+        ("New tracker error", 0.759, ~tracker_correct & forest_correct, RUST),
+        ("Both incorrect", 0.92, ~tracker_correct & ~forest_correct, INK),
+    ]
+    fig.text(0.03, 0.118, "Expert reference", weight="bold", va="center", size=8.2)
+    for title, x, _, color in columns:
+        fig.text(
+            x,
+            0.118,
+            title,
+            ha="center",
+            va="center",
+            color=color,
+            weight="bold",
+            size=8.2,
+        )
+    for y, label, selected in [
+        (0.078, "At or above threshold", actual_fast),
+        (0.035, "Below threshold", ~actual_fast),
+    ]:
+        fig.text(0.03, y, f"{label} (n={selected.sum()})", va="center", size=8.5)
+        for _, x, group, color in columns:
+            fig.text(
+                x,
+                y,
+                str(np.count_nonzero(selected & group)),
+                ha="center",
+                va="center",
+                weight="bold",
+                size=10.2,
+                color=color,
+            )
+    for y in (0.099, 0.057):
+        fig.add_artist(
+            Line2D(
+                [0.03, 0.974], [y, y], transform=fig.transFigure, color=RULE, lw=0.65
+            )
+        )
     export(fig, out, "figure2")
 
 
@@ -697,19 +802,20 @@ def roc_panel(ax, block):
     )
 
 
-def draw_wob(out, predictions):
+def draw_wob(out, predictions, auc):
+    from matplotlib.transforms import blended_transform_factory
     from sklearn.metrics import average_precision_score, precision_recall_curve
 
-    fig = plt.figure(figsize=(7.0, 4.85))
-    header(fig, 0.032, 0.956, "A", "Held-out children")
-    header(fig, 0.525, 0.956, "B", "Held-out facility groups")
+    fig = plt.figure(figsize=(7.0, 6.42))
+    header(fig, 0.032, 0.967, "A", "Held-out children")
+    header(fig, 0.525, 0.967, "B", "Held-out facility groups")
     for x, d in [(0.108, "child"), (0.601, "held_site")]:
         roc_panel(
-            axes(fig, [x, 0.564, 0.355, 0.326]), predictions[predictions.protocol == d]
+            axes(fig, [x, 0.671, 0.355, 0.246]), predictions[predictions.protocol == d]
         )
-    header(fig, 0.032, 0.437, "C", "Calibration in held-out children")
-    header(fig, 0.525, 0.437, "D", "Precision–recall in held-out children")
-    a = axes(fig, [0.108, 0.115, 0.355, 0.269])
+    header(fig, 0.032, 0.575, "C", "Calibration in held-out children")
+    header(fig, 0.525, 0.575, "D", "Precision–recall in held-out children")
+    a = axes(fig, [0.108, 0.332, 0.355, 0.203])
     child = predictions[predictions.protocol == "child"]
     colors = [MUTED, INDIGO]
     for col, label, style, color in zip(
@@ -747,7 +853,7 @@ def draw_wob(out, predictions):
         ylabel="Observed proportion",
     )
     a.legend(loc="upper left", fontsize=7.7, handlelength=1.5, borderaxespad=0.2)
-    pr = axes(fig, [0.601, 0.115, 0.355, 0.269])
+    pr = axes(fig, [0.601, 0.332, 0.355, 0.203])
     outcomes = child.drop_duplicates("child_id").actual_wob
     positives = int(outcomes.sum())
     counts = np.arange(1, positives + 1)
@@ -795,6 +901,63 @@ def draw_wob(out, predictions):
         yticks=[0, 0.25, 0.5, 0.75, 1],
     )
     pr.legend(loc="upper right", fontsize=7.7, handlelength=1.5, borderaxespad=0.2)
+    header(
+        fig,
+        0.032,
+        0.218,
+        "E",
+        "Paired change in ROC AUC, video-only minus temporal reference",
+    )
+    contrast = axes(fig, [0.450, 0.075, 0.262, 0.119])
+    contrast.axvline(0, color=MUTED, ls=(0, (3, 3)), lw=0.85)
+    results = auc.loc[auc.model == "direct_video"].set_index(["protocol", "comparison"])
+    comparisons = [
+        ("Held-out children, all pairs", "child", "pooled"),
+        ("Held-out facilities, within and across groups", "held_site", "pooled"),
+        ("Held-out facilities, same group only", "held_site", "within_facility_pairs"),
+    ]
+    label_positions = blended_transform_factory(fig.transFigure, contrast.transData)
+    for row, (design, protocol, comparison) in enumerate(comparisons):
+        stats = results.loc[(protocol, comparison)]
+        estimate, lo, hi = stats[["paired_difference", "diff_low", "diff_high"]]
+        contrast.errorbar(
+            estimate,
+            row,
+            xerr=[[estimate - lo], [hi - estimate]],
+            marker="o",
+            ms=4.2,
+            capsize=2.2,
+            lw=1.3,
+            color=INDIGO,
+        )
+        contrast.text(
+            0.034,
+            row,
+            design,
+            ha="left",
+            va="center",
+            transform=label_positions,
+            size=8.35,
+        )
+        interval = f"{estimate:+.3f} ({lo:+.3f} to {hi:+.3f})".replace("-", "−")
+        contrast.text(
+            0.739,
+            row,
+            interval,
+            ha="left",
+            va="center",
+            transform=label_positions,
+            size=8.35,
+        )
+    contrast.set(
+        ylim=(2.50, -0.50),
+        xlim=(-0.105, 0.365),
+        xticks=[-0.1, 0, 0.1, 0.2, 0.3],
+        yticks=[],
+        xlabel="Difference in ROC AUC",
+    )
+    contrast.spines["left"].set_visible(False)
+    fig.text(0.739, 0.196, "Difference (95% CI)", ha="left", size=8, color=MUTED)
     export(fig, out, "figure3")
 
 
@@ -1114,7 +1277,7 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
     report = draw_pipeline(args.study, work, args.out, c, rr, preds, tracker)
     draw_rr(args.out, c, rr)
-    draw_wob(args.out, preds)
+    draw_wob(args.out, preds, read(work / "aggregates/wob_auc.csv"))
     draw_groups(args.out, c, preds)
     report["illustrative_cases"] = draw_cases(args.study, work, args.out, c, preds)
     (args.out / "figure_checks.json").write_text(json.dumps(report, indent=2) + "\n")

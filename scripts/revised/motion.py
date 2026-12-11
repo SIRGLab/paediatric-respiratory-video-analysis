@@ -72,6 +72,26 @@ def read_bag(path, rate):
     return np.asarray(features), np.asarray(times)
 
 
+def video_design(study, work, ids, cadence):
+    """Pool clip embeddings and local motion summaries in model input order."""
+    projection = np.linalg.qr(np.random.default_rng(3011).normal(size=(512, 64)))[
+        0
+    ].astype("f4")
+    pooled, motion = [], []
+    for child, rate in zip(ids, cadence):
+        features, _ = read_bag(work / "traces" / (child + ".npz"), rate)
+        with np.load(
+            study / "artifacts/features/r3d18_dense_contiguous_v1" / (child + ".npz")
+        ) as cache:
+            sequence = cache["sequence"].astype("f4") @ projection
+        pooled.append(np.r_[sequence.mean(axis=0), sequence.std(axis=0)])
+        motion.append(features)
+    motion = np.stack(motion)
+    return np.column_stack(
+        [pooled, np.median(motion, axis=1), np.quantile(motion, 0.90, axis=1)]
+    )
+
+
 def head(x, y, idx):
     return make_pipeline(
         StandardScaler(), LogisticRegression(C=0.025, max_iter=500)
