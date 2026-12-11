@@ -15,6 +15,8 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score, balanced_accuracy_score, roc_auc_score
 from sklearn.preprocessing import StandardScaler
 
+import model_checkpoints
+
 
 ROOT = Path(__file__).resolve().parents[1]
 DERIVED = ROOT / "data" / "derived"
@@ -70,7 +72,7 @@ def seed_all(seed):
     if torch.cuda.is_available(): torch.cuda.manual_seed_all(seed)
 
 
-def normalize(fit_sequence, validation_sequence, test_sequence, fit_physiology, validation_physiology, test_physiology):
+def normalize(fit_sequence, validation_sequence, test_sequence, fit_physiology, validation_physiology, test_physiology, state=None):
     mean = fit_sequence.mean(axis=(0, 1), keepdims=True)
     std = fit_sequence.std(axis=(0, 1), keepdims=True) + 1e-5
     sequences = tuple(((x - mean) / std).astype(np.float32) for x in (fit_sequence, validation_sequence, test_sequence))
@@ -78,6 +80,8 @@ def normalize(fit_sequence, validation_sequence, test_sequence, fit_physiology, 
     fit_p = scaler.fit_transform(imputer.fit_transform(fit_physiology))
     validation_p = scaler.transform(imputer.transform(validation_physiology))
     test_p = scaler.transform(imputer.transform(test_physiology))
+    if state is not None:
+        state.update(mean=mean, std=std, imputer=imputer, scaler=scaler)
     return sequences + (fit_p.astype(np.float32), validation_p.astype(np.float32), test_p.astype(np.float32))
 
 
@@ -153,7 +157,7 @@ def score(y, probability, prediction):
     }
 
 
-def run(derived, cache, out, expected_children, conditions, repeats=None):
+def run(derived, cache, out, expected_children, conditions, repeats=None, save_checkpoints=False):
     out.mkdir(parents=True, exist_ok=True); device=torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
     cohort=pd.read_csv(derived/"cohort_manifest.csv",dtype={"child_id":str})
     optical=pd.read_csv(derived/"optical_flow_features.csv",dtype={"child_id":str})
@@ -170,12 +174,14 @@ def run(derived, cache, out, expected_children, conditions, repeats=None):
             nested=inner[(inner.repeat==repeat)&(inner.outer_fold==outer_fold)]
             for condition,rr_weight in conditions.items():
                 validation_y=[]; validation_p=[]; test_p=[]; test_rr=[]
+                models = []
                 for inner_fold in sorted(nested.inner_fold.unique()):
                     assignment=nested[nested.inner_fold==inner_fold]
                     fit_ids=assignment.loc[assignment.partition=="fit","child_id"].tolist(); validation_ids=assignment.loc[assignment.partition=="validation","child_id"].tolist()
+                    state = {} if save_checkpoints else None
                     arrays=normalize(
                         np.stack([sequence_by_child[x] for x in fit_ids]),np.stack([sequence_by_child[x] for x in validation_ids]),np.stack([sequence_by_child[x] for x in test_ids]),
-                        data.loc[fit_ids,PHYSIOLOGY_FEATURES],data.loc[validation_ids,PHYSIOLOGY_FEATURES],data.loc[test_ids,PHYSIOLOGY_FEATURES],
+                        data.loc[fit_ids,PHYSIOLOGY_FEATURES],data.loc[validation_ids,PHYSIOLOGY_FEATURES],data.loc[test_ids,PHYSIOLOGY_FEATURES], state=state,
                     )
                     sf,sv,st,pf,pv,pt=arrays
                     model,rr_mean,rr_std=train_one(
@@ -183,11 +189,19 @@ def run(derived, cache, out, expected_children, conditions, repeats=None):
                         sv,pv,data.loc[validation_ids,"wob_binary"].to_numpy(int),data.loc[validation_ids,"respiratory_rate"].to_numpy(float),
                         rr_weight,SEED+repeat*1000+outer_fold*100+inner_fold*10+int(rr_weight>0),device,
                     )
+                    if save_checkpoints:
+                        state.update(weights={k: v.detach().cpu() for k, v in model.state_dict().items()},
+                                     rr_mean=rr_mean, rr_std=rr_std)
+                        models.append(state)
                     vp,_=predict(model,sv,pv,rr_mean,rr_std,device); tp,tr=predict(model,st,pt,rr_mean,rr_std,device)
                     validation_y.extend(data.loc[validation_ids,"wob_binary"].astype(int));validation_p.extend(vp);test_p.append(tp);test_rr.append(tr)
                 calibrator=fit_calibrator(validation_y,validation_p)
                 calibrated_validation=calibrate(calibrator,validation_p)
                 cutoff=threshold(np.asarray(validation_y),calibrated_validation)
+                if save_checkpoints:
+                    model_checkpoints.save(out / "checkpoints", f"{condition}-{repeat}-{outer_fold}.joblib",
+                                           {"models": models, "features": PHYSIOLOGY_FEATURES,
+                                            "calibrator": calibrator, "threshold": cutoff})
                 raw_probability=np.mean(test_p,axis=0)
                 probability=calibrate(calibrator,raw_probability)
                 rr_prediction=np.mean(test_rr,axis=0)
@@ -210,9 +224,9 @@ def run(derived, cache, out, expected_children, conditions, repeats=None):
     print(json.dumps(summary,indent=2))
 
 
-def main():
-    run(DERIVED, CACHE, OUT, 332, CONDITIONS)
+def main(save_checkpoints=False):
+    run(DERIVED, CACHE, OUT, 332, CONDITIONS, save_checkpoints=save_checkpoints)
 
 
 if __name__ == "__main__":
-    main()
+    main(model_checkpoints.save_option())

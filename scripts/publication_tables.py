@@ -40,6 +40,14 @@ def main():
     target = root / "outputs/manuscript/tables"
     target.mkdir(parents=True, exist_ok=True)
     cohort = pd.read_csv(root / "data/derived/cohort_manifest.csv")
+    description = {
+        "median_age_months": cohort.age.median(),
+        "age_months_q1": cohort.age.quantile(.25),
+        "age_months_q3": cohort.age.quantile(.75),
+        "min_reference_rr": float(cohort.respiratory_rate.min()),
+        "max_reference_rr": float(cohort.respiratory_rate.max()),
+    }
+    (target / "cohort_description.json").write_text(json.dumps(description, indent=2) + "\n")
     facility_table(cohort).to_csv(target / "cohort_case_mix_by_facility.csv", index=False, na_rep="NA")
     overall = json.loads((imci.OUT / "imci_summary.json").read_text())["overall"]
     groups = pd.read_csv(imci.OUT / "imci_classification_by_subgroup.csv")

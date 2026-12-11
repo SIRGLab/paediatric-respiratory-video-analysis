@@ -1,6 +1,7 @@
 """Fit the respiratory-rate estimator and export held-out metrics, intervals and Figure 2."""
 import json
 
+import model_checkpoints
 import numpy as np
 import pandas as pd
 
@@ -10,12 +11,12 @@ import build_lancet_paper_assets as paper
 import run_optical_flow_baselines as optical
 
 
-def main():
+def main(save_checkpoints=False):
     data, columns = optical.load()
     if len(data) != 332 or not data.child_id.is_unique:
         raise ValueError("Expected one optical feature row per cohort member")
     optical.OUT.mkdir(parents=True, exist_ok=True)
-    estimates = optical.run_rr(data, columns)
+    estimates = optical.run_rr(data, columns, save_checkpoints)
     predictions = pd.read_csv(optical.OUT/"rr_predictions.csv", dtype={"child_id":str})
     frame = predictions.merge(data, on="child_id", validate="one_to_one")
     if len(frame) != len(data) or not np.array_equal(frame.held_out_facility, frame.facility_code) or not np.array_equal(frame.actual_rr, frame.respiratory_rate):
@@ -43,4 +44,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(model_checkpoints.save_option())

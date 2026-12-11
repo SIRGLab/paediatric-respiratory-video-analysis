@@ -7,6 +7,7 @@ import math
 from collections import defaultdict
 from pathlib import Path
 
+import model_checkpoints
 import numpy as np
 import pandas as pd
 from scipy.stats import pearsonr, spearmanr
@@ -83,7 +84,7 @@ def write_predictions(path, rows):
         writer.writerows(rows)
 
 
-def run_rr(data, feature_columns):
+def run_rr(data, feature_columns, save_checkpoints=False):
     y = data["respiratory_rate"].to_numpy(float)
     direct_columns = [
         "chest_vertical_peak_bpm", "abdomen_vertical_peak_bpm",
@@ -103,6 +104,8 @@ def run_rr(data, feature_columns):
             ),
         )
         model.fit(data.loc[train, feature_columns], y[train])
+        if save_checkpoints:
+            model_checkpoints.save(OUT / "checkpoints", f"facility-{facility}.joblib", model)
         estimate = model.predict(data.loc[test, feature_columns])
         fold_metrics[str(int(facility))] = rr_metrics(y[test], estimate)
         for child_id, actual, predicted in zip(data.loc[test, "child_id"], y[test], estimate):
@@ -192,14 +195,14 @@ def run_wob(data, feature_columns):
     return {"aggregate": aggregate, "folds": fold_results, "repeat_metrics": repeat_metrics}
 
 
-def main():
+def main(save_checkpoints=False):
     OUT.mkdir(parents=True, exist_ok=True)
     data, feature_columns = load()
     if len(data) != 332:
         raise AssertionError(f"Expected 332 merged rows, got {len(data)}")
     results = {
         "feature_count": len(feature_columns),
-        "rr": run_rr(data, feature_columns),
+        "rr": run_rr(data, feature_columns, save_checkpoints),
         "wob": run_wob(data, feature_columns),
     }
     with (OUT / "metrics.json").open("w", encoding="utf-8") as handle:
@@ -212,4 +215,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(model_checkpoints.save_option())

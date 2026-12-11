@@ -128,6 +128,32 @@ class PublicationTests(unittest.TestCase):
             for suffix in ("pdf","png","svg"):
                 self.assertGreater((Path(d)/f"figure1_pipeline.{suffix}").stat().st_size,1000)
 
+    def test_case_comparison_report_keeps_refit_values_local(self):
+        import csv
+        import json
+        import subprocess
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            (output / "manuscript").mkdir()
+            labels = ["True positive", "False negative", "False positive", "True negative"]
+            cases = [{"case": letter, "refit": label, "mean_calibrated_probability": .7,
+                      "positive_votes": 2} for letter, label in zip("ABCD", labels)]
+            (output / "manuscript/case_decision_check.json").write_text(json.dumps(cases))
+            report = output / "comparison.csv"
+            command = [sys.executable, str(ROOT / "tools/verify_refit.py"), "--section", "cases",
+                       "--outputs", str(output), "--report", str(report)]
+            result = subprocess.run(command, capture_output=True)
+            self.assertEqual(result.returncode, 1)
+            with report.open() as stream:
+                rows = list(csv.DictReader(stream))
+            self.assertEqual(len(rows), 8)
+            self.assertEqual(sum(row["status"] == "match" for row in rows), 4)
+            self.assertTrue(all(row["run"] == "" for row in rows))
+            (output / "manuscript/case_decision_check.json").unlink()
+            self.assertEqual(subprocess.run(command, capture_output=True).returncode, 1)
+            with report.open() as stream:
+                self.assertEqual(next(csv.DictReader(stream))["status"], "incomplete")
+
     def test_wrong_outer_fold_is_rejected(self):
         ids = [str(i) for i in range(332)]
         cohort = pd.DataFrame({"wob_binary":[i%2 for i in range(332)]}, index=ids)

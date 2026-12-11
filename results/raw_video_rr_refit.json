@@ -59,7 +59,7 @@
   },
   "paper_comparison": {
     "command": "python tools/verify_refit.py --section rr",
-    "checks_passed": 176,
+    "checks_passed": 181,
     "checks_failed": 0
   }
 }

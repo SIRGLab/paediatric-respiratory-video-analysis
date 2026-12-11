@@ -57,7 +57,10 @@ def main():
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--reference-archive", type=Path, help="Manuscript ZIP containing the original figure PDFs")
     parser.add_argument("--paper-docx", "--manuscript", type=Path, help="Use Figure 1 embedded in a local DOCX or ODT manuscript")
+    parser.add_argument("--save-checkpoints", action="store_true", help="Save the fitted primary RR and temporal fold models locally")
     args = parser.parse_args()
+    if args.save_checkpoints and args.stage not in ("rr", "primary", "recorded-outcome"):
+        parser.error("--save-checkpoints is available for rr, primary, and recorded-outcome")
     if args.paper_docx and (args.stage not in ("figures", "figures-public") or args.reference_archive):
         parser.error("--paper-docx is for the figures stage and selects the manuscript source")
     saved_cases = ROOT / "private/figure_cases.json"
@@ -86,6 +89,8 @@ def main():
             extra = [str(args.reference_archive.resolve())]
         if args.reference_archive and script == "build_figure1_clinical_frames.py":
             extra = ["--reference-archive", str(args.reference_archive.resolve())]
+        if args.save_checkpoints and script in ("report_rr.py", "run_optical_flow_baselines.py", "train_temporal_adapter.py"):
+            extra.append("--save-checkpoints")
         print("Running python scripts/" + script, *extra, flush=True)
         if not args.dry_run:
             subprocess.run([sys.executable, str(path), *extra], cwd=ROOT, check=True)

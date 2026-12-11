@@ -40,14 +40,30 @@ class Comparison:
         self.tables = outputs / "paper/tables"
         self.manuscript = outputs / "manuscript/tables"
         self.errors = []
-        self.checked = 0
+        self.rows = []
+        self.section = None
+
+    @property
+    def checked(self):
+        return len(self.rows)
+
+    def record(self, label, actual, expected, matches):
+        self.rows.append({"section": self.section, "comparison": label, "paper": expected,
+                          "run": "" if self.section == "cases" else actual,
+                          "status": "match" if matches else "different"})
+        if not matches:
+            self.errors.append(f"{label}: paper {expected}, run {actual}")
 
     def value(self, label, actual, expected, digits):
-        self.checked += 1
-        if round(float(actual), digits) != round(float(expected), digits):
-            self.errors.append(f"{label}: paper {expected}, run {float(actual):.{digits}f}")
+        self.record(label, f"{float(actual):.{digits}f}", f"{float(expected):.{digits}f}",
+                    round(float(actual), digits) == round(float(expected), digits))
 
     def rr(self):
+        cohort = json.loads((self.manuscript / "cohort_description.json").read_text())
+        for key, target, digits in [("median_age_months", 10, 0), ("age_months_q1", 3, 0),
+                                    ("age_months_q3", 30.25, 2), ("min_reference_rr", 16, 0),
+                                    ("max_reference_rr", 96.5, 1)]:
+            self.value(f"Cohort {key}", cohort[key], target, digits)
         for file, key in [("cohort_case_mix_by_facility.csv", "characteristic"),
                           ("imci_rr_classification.csv", "age_band")]:
             expected = keyed(REFERENCE / file, key)
@@ -56,9 +72,7 @@ class Comparison:
                 raise ValueError(f"Rows differ in {file}")
             for k, row in expected.items():
                 for col, value in row.items():
-                    self.checked += 1
-                    if actual[k][col] != value:
-                        self.errors.append(f"{file} {k} {col}: paper {value}, run {actual[k][col]}")
+                    self.record(f"{file} {k[0]} {col}", actual[k][col], value, actual[k][col] == value)
 
         file = "rr_subgroups.csv"
         actual = keyed(self.tables / file, "variable", "level")
@@ -196,8 +210,7 @@ class Comparison:
             raise ValueError("Expected four matched case panels A–D")
         for key, expected in [("A", "True positive"), ("B", "False negative"),
                               ("C", "False positive"), ("D", "True negative")]:
-            if cases[key]["refit"] != expected:
-                self.errors.append(f"Case {key}: paper {expected}, run {cases[key]['refit']}")
+            self.record(f"Case {key} classification", cases[key]["refit"], expected, cases[key]["refit"] == expected)
         for key, prob, votes in [("C", .187, 5), ("D", .138, 1)]:
             self.value(f"Case {key} probability", cases[key]["mean_calibrated_probability"], prob, 3)
             self.value(f"Case {key} votes", cases[key]["positive_votes"], votes, 0)
@@ -213,21 +226,36 @@ class Comparison:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--outputs", type=Path, default=ROOT / "outputs")
+    parser.add_argument("--report", type=Path, help="Write aggregate comparisons and case match statuses as CSV")
     parser.add_argument("--section", choices=["all", "rr", "recorded-outcome", "primary", "extended", "extended-public", "subgroups", "cases"], default="all")
     args = parser.parse_args()
     comparison = Comparison(args.outputs)
     sections = ("rr", "primary", "extended", "subgroups", "cases") if args.section == "all" else (args.section,)
+    incomplete = {}
     for section in sections:
+        comparison.section = section
         before = len(comparison.errors)
         try:
             getattr(comparison, section.replace("-", "_"))()
         except (OSError, ValueError, KeyError, IndexError) as error:
-            comparison.errors.append(f"{section} incomplete: {error}")
+            incomplete[section] = f"{section} incomplete: {error}"
+            print(f"{section}: INCOMPLETE")
+            continue
         print(f"{section}: {'PASS' if len(comparison.errors) == before else 'FAIL'}")
-    for error in comparison.errors:
+    if args.report:
+        args.report.parent.mkdir(parents=True, exist_ok=True)
+        with args.report.open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=["section", "comparison", "paper", "run", "status"],
+                                    lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(comparison.rows)
+            for section in incomplete:
+                writer.writerow({"section": section, "status": "incomplete"})
+    for error in [*comparison.errors, *incomplete.values()]:
         print(error, file=sys.stderr)
-    print(f"{comparison.checked} comparisons, {len(comparison.errors)} discrepancies or incomplete sections")
-    return int(bool(comparison.errors))
+    print(f"{comparison.checked} comparisons, {len(comparison.errors)} discrepancies, "
+          f"{len(incomplete)} incomplete sections")
+    return int(bool(comparison.errors or incomplete))
 
 
 if __name__ == "__main__":
