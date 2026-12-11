@@ -1,0 +1,3 @@
+Probability,Brier score,Ten-quantile ECE,ROC AUC
+Raw,0.219,0.254,0.663
+Inner-fold Platt calibrated,0.155,0.065,0.659

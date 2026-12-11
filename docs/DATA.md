@@ -32,16 +32,13 @@ PowerShell equivalent:
 $env:BREATHING_ANNOTATIONS = 'C:\authorised\local\path\annotations.xlsx'
 ```
 
-The preparation runner requires this workbook. Researchers with the full-cohort inputs but no expert workbook can use an appropriately constructed cohort manifest for RR and recorded-outcome analyses, but cannot reproduce the expert results. An existing authorised derived manifest can be restored locally; it must preserve the original row order and schema for reproduction of the original splits.
+The `prepare`, `primary`, `rr` and `recorded-outcome` stages use the public cohort. The `extended` and `agreement` stages additionally build the local annotation manifest from the private workbook.
 
 ## Outcomes
 
-- **Recorded difficult-breathing outcome:** the full-cohort `diff_breath_observed` field, mapped from 1 to positive and 2 to negative. The code retains the legacy variable name `wob_binary`. Do not interpret this as confirmed pneumonia, severity, or a precisely defined visible sign.
-- **Expert recession-concern endpoint:** recession score 3 from either doctor in the expert subset. There are 19 positive and 31 negative videos. Legacy `granular_binary_concern` fields must retain their source mapping; the paired-rater reconstruction provides a separate audit of the expert endpoint.
-- **Doctor-specific exploratory endpoints:** recession score 3 and abnormal-breathing-pattern score 3 from doctor 1. These are distinct from the expert recession-concern endpoint.
-- **Reference respiratory rate:** the supplied video-expert-panel reference used by the study. Age-specific fast-breathing thresholds are 60 breaths/min below 2 months, 50 at 2-11 months, and 40 at 12-59 months.
-
-Two historical exclusion flags referred to a withdrawn comparison stream, not missing expert scores. The analysis implementation retains those flags for audit and includes all 50 complete expert cases. Paired scores are reconstructed from explicit discrepancies in the workbook; the documented interpretation of a missing second-doctor discrepancy is agreement. This convention must not be applied to unrelated workbooks.
+- **Recorded WOB.** The health-provider field `diff_breath_observed` is coded 1 for present and 2 for absent. The derived binary field is `wob_binary`. The source does not specify the assessment timing or clinical criteria.
+- **Reference respiratory rate.** The supplied RR is the video expert panel reference. Fast breathing is defined by RR ≥60 breaths/min below 2 months, ≥50 at 2–11 months and ≥40 at 12–59 months.
+- **Auxiliary clinical signs.** The sign-guided comparison uses available whole-video annotations for recession and breathing pattern, including the workbook's derived concern label. Timestamps were unavailable. The separate agreement method compares the derived concern label with recorded WOB.
 
 ## Reproduction and privacy
 

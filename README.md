@@ -1,15 +1,15 @@
 # Paediatric respiratory video analysis
 
-Research software for estimating respiratory rate and assessing recorded difficulty in breathing from videos of children. The study includes 332 children at three facilities in Bangladesh. A separate expert review covers 50 videos.
+Study code for *Video-based respiratory-rate estimation and assessment of work of breathing in children*. The study includes one video from each of 332 children aged 0–59 months at three healthcare settings in Bangladesh.
 
-| Study endpoint | Reported result |
+| Outcome | Full-cohort result |
 | --- | --- |
-| Respiratory-rate mean absolute error, leave-one-facility-out | 4.88 breaths/min (95% CI 4.22–5.61) |
-| Mean error at reference rates of at least 60 breaths/min | −15.34 breaths/min, 37 children |
-| Recorded difficult-breathing outcome, repeated nested cross-validation | ROC AUC 0.659 (95% CI 0.601–0.716), 67 positive and 265 negative |
-| Expert recession concern versus recorded difficult breathing | Agreement in 31 of 50 videos, MCC 0.185 |
+| Respiratory rate (RR), each facility held out in turn | Mean absolute error 4.88 breaths/min (95% CI 4.22–5.61) |
+| Age-specific IMCI fast breathing | Sensitivity 60/84 (71.4%), specificity 232/248 (93.5%) |
+| RR at reference rates ≥60 breaths/min | Mean error −15.34 breaths/min in 37 children |
+| Health-provider-recorded work of breathing (WOB) | ROC AUC 0.659 (95% CI 0.601–0.716), sensitivity 67.5%, specificity 58.0% |
 
-The respiratory-rate estimate comes from a random forest fitted to optical flow. A separate temporal model combines video representations and motion features to predict the recorded difficult-breathing outcome. The cohort metadata do not establish a clinical diagnosis or a triage indication.
+The optical-flow random forest estimates RR. A separate temporal classifier predicts recorded WOB from video and motion features, with RR as an auxiliary training task. Discrimination was modest and the RR model underestimated high rates. The study assessed measurement performance and did not establish clinical utility.
 
 ## Run from a fresh clone
 
@@ -19,7 +19,7 @@ cd paediatric-respiratory-video-analysis
 python tools/check_results.py
 ```
 
-This checks the aggregate tables using the Python standard library. For the video example and analysis scripts, use Python 3.8.10 for the recorded study environment, or Python 3.11 with the pinned core packages.
+The aggregate check uses the Python standard library. The synthetic video example exercises the study’s motion extractor at a known frequency of 30 cycles/min.
 
 ```sh
 python -m venv .venv
@@ -29,26 +29,25 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 python scripts/run_pipeline.py --stage demo
 python -m unittest discover -s tests -v
-python tools/build_readme_figures.py
 ```
-
-The demo creates a textured patch with a known motion frequency, encodes and decodes 800 frames, and runs the study's optical-flow extractor. The expected peak is 30 cycles/min. It runs on CPU and uses no participant recordings. The last command rebuilds the [workflow diagram](docs/images/workflow.svg) and the [aggregate performance figure](docs/images/performance.svg) from the distributed code and summary values.
 
 ## Reproduce the study
 
-Install FFmpeg and ffprobe and place the original Mendeley dataset under `respiratory_distress/`. The two main analyses use the public videos and metadata. The recorded-outcome model also requires PyTorch and torchvision. Additional analyses of the expert-reviewed subset require the original annotation workbook. [Data layout and endpoint definitions](docs/DATA.md)
+Obtain the original dataset separately and put FFmpeg and ffprobe on the system path. Python 3.8.10 with the pinned study packages reproduces the original RR fits. The neural analyses additionally require the model packages and pretrained encoder weights. [Data and input layout](docs/DATA.md) · [Environment and reproduction guide](docs/REPRODUCIBILITY.md)
 
-| Analysis | Command | Main output |
+| Analysis | Command or stage | Output |
 | --- | --- | --- |
-| Respiratory rate and fast-breathing thresholds | `python scripts/run_pipeline.py --stage rr` | Held-out RR predictions, bootstrap intervals, threshold classifications and Figure 2 |
-| Recorded difficult-breathing outcome | `python scripts/run_pipeline.py --stage recorded-outcome` | Held-out temporal-model predictions, fold metrics and child-bootstrap intervals |
-| Full study with expert annotations | Run stages `prepare`, `primary`, then `extended` | Baselines, expert analyses, calibration, regional motion, VideoMAE and dense-sampling comparisons |
-| Manuscript figures | Run `figures` and `cases` with the manuscript reference ZIP | Figures 1–5 and S1 in `outputs/manuscript/figures/` |
+| RR and IMCI thresholds | `python scripts/run_pipeline.py --stage rr` | Held-out RR predictions, bootstrap intervals, Figure 2 and Tables 1–2 |
+| Recorded WOB | `python scripts/run_pipeline.py --stage recorded-outcome` | Repeated nested cross-validation of the temporal classifier, with and without RR guidance |
+| Comparator models, calibration and subgroups | Run `prepare`, `primary`, then `extended` | Main and supplementary analyses, including clinical history, regional motion, sign guidance, VideoMAE and dense sampling |
+| Figures 1–3 | `python scripts/run_pipeline.py --stage figures --paper-docx manuscript.docx` | Embedded Figure 1 and regenerated Figures 2–3 |
+| Exploratory case illustrations | `cases` with local reference panels | The four illustrative examples described in supplement T4.3 |
+| Recession agreement | `agreement` with the annotation workbook | The agreement analysis defined in the statistical methods |
 
-Pass `--dry-run` to list a stage's commands. The core and neural model requirements, figure inputs, computation order and verification record are documented in the [reproduction guide](docs/REPRODUCIBILITY.md).
+Each command accepts `--dry-run` through the pipeline runner. The reference results in `results/` correspond to the full 332-child study. The 50-video annotation workbook supplies auxiliary sign targets and the separate recession-agreement method.
 
-## Data and citation
+## Data and software citation
 
-Version 1.0.0 includes the analysis code and aggregate results. The video dataset is distributed by Ahad Khan through Mendeley Data. Clinical recordings, participant-level predictions and expert annotations remain local to each analysis. [Video Dataset for Respiratory Rate Counting in Children, version 1](https://doi.org/10.17632/72dd3rkttf.1)
+The release distributes code and aggregate results. Videos, expert annotations, individual predictions and fitted models are held separately. [Source dataset, version 1](https://doi.org/10.17632/72dd3rkttf.1)
 
-For the software citation, use the versioned release or GitHub's **Cite this repository** action. The code incorporates the earlier SIRGLab analysis release under its MIT licence. [Software release v1.0.0](https://github.com/mohsenkhadem1/paediatric-respiratory-video-analysis/releases/tag/v1.0.0) · [Citation metadata](CITATION.cff) · [Earlier analysis release](https://github.com/SIRGLab/paediatric-video-breathing/tree/v0.1.0) · [Licence](LICENSE)
+Cite the version used for analysis. The software incorporates the earlier SIRGLab release under its MIT licence. [Software release v1.1.0](https://github.com/mohsenkhadem1/paediatric-respiratory-video-analysis/releases/tag/v1.1.0) · [Citation metadata](CITATION.cff) · [Earlier implementation](https://github.com/SIRGLab/paediatric-video-breathing) · [Licence](LICENSE)

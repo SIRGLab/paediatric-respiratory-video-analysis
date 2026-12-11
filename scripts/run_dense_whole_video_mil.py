@@ -6,7 +6,6 @@ and thresholds are selected on inner-fold held-out children only. The full cohor
 is evaluated; the preselected false-case cohort is reported only diagnostically.
 """
 
-from dense_case_selection import select_cases
 
 import csv
 import json
@@ -135,21 +134,11 @@ def main():
     repeat_metrics = [metrics(group.actual_wob, group.probability_wob, group.predicted_wob) for _, group in prediction_frame.groupby("repeat")]
     summary = {key: {"mean": float(np.mean([row[key] for row in repeat_metrics])), "std": float(np.std([row[key] for row in repeat_metrics], ddof=1))} for key in repeat_metrics[0]}
 
-    # Diagnostic only: these cases were selected because both earlier models failed.
-    selected = select_cases(OUT.parent)
-    selected = selected[selected.case_type.isin(["FP", "FN"])]
-    aggregated = prediction_frame.groupby("child_id").agg(actual_wob=("actual_wob", "first"), dense_probability_mean=("probability_wob", "mean"), dense_probability_sd=("probability_wob", "std"), dense_positive_vote_fraction=("predicted_wob", "mean")).reset_index()
-    corrections = selected[["child_id", "case_type", "output_name", "clip_probability_wob", "sign_probability_wob"]].merge(aggregated, on="child_id", validate="one_to_one")
-    corrections["dense_majority_decision"] = (corrections.dense_positive_vote_fraction >= 0.5).astype(int)
-    corrections["corrected_by_dense"] = corrections.dense_majority_decision == corrections.actual_wob
-    corrections.to_csv(OUT / "selected_false_case_corrections.csv", index=False)
-
     evidence = pd.read_csv(raw_window_path, dtype={"child_id": str})
     evidence.groupby(["child_id", "window_index", "start_second", "end_second"], as_index=False).window_probability.agg(["mean", "std"]).reset_index().rename(columns={"mean": "probability_mean_across_repeats", "std": "probability_sd_across_repeats"}).to_csv(OUT / "dense_evidence_summary.csv", index=False)
     report = {
         "coverage": {"source_frame_coverage": 1.0, "frames_per_window": 16, "start_stride_frames": 12, "median_windows_per_video": float(np.median([len(value) for value in sequences.values()]))},
         "full_cohort": summary,
-        "selected_false_cases_diagnostic": {"n": int(len(corrections)), "corrected": int(corrections.corrected_by_dense.sum()), "still_incorrect": int((~corrections.corrected_by_dense).sum()), "warning": "Post-hoc diagnostic cohort; not an unbiased accuracy estimate."},
     }
     with (OUT / "metrics.json").open("w") as handle: json.dump(report, handle, indent=2); handle.write("\n")
     print(json.dumps(report, indent=2))

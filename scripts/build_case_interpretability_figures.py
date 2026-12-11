@@ -41,15 +41,17 @@ def flow_snapshot(path, start, end, width=480):
     display = read_frame(capture, centre)
     target_h = round(display.shape[0] * width / display.shape[1])
     display = cv2.resize(display, (width, target_h), interpolation=cv2.INTER_AREA)
-    mask, box = torso_mask(display)
+    _, box = torso_mask(display)
 
-    sample_times = np.arange(max(0, start - 0.30), end + 0.30, max(2 / fps, 0.08))
+    motion_width = 160
+    motion_height = round(target_h * motion_width / width)
+    sample_times = np.arange(start, end, 2 / fps)
     previous = None
     magnitudes = []
     masks = []
     for second in sample_times:
         frame = read_frame(capture, second)
-        frame = cv2.resize(frame, (width, target_h), interpolation=cv2.INTER_AREA)
+        frame = cv2.resize(frame, (motion_width, motion_height), interpolation=cv2.INTER_AREA)
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         current_mask, _ = torso_mask(frame)
         if previous is not None:
@@ -60,13 +62,17 @@ def flow_snapshot(path, start, end, width=480):
         previous = gray
     capture.release()
 
-    heat = np.mean(magnitudes, axis=0) if magnitudes else np.zeros(mask.shape, float)
-    stable_mask = (np.mean(masks, axis=0) >= 0.5) if masks else (mask > 0)
+    if not magnitudes:
+        raise ValueError("Review interval must contain at least two sampled frames")
+    heat = np.mean(magnitudes, axis=0)
+    stable_mask = np.mean(masks, axis=0) >= 0.5
     heat[~stable_mask] = 0
     positive = heat[stable_mask]
     scale = max(float(np.percentile(positive, 98)) if positive.size else 0.0, 1e-6)
     heat = np.clip(heat / scale, 0, 1)
 
+    heat = cv2.resize(heat, (width, target_h), interpolation=cv2.INTER_LINEAR)
+    stable_mask = cv2.resize(stable_mask.astype(np.uint8), (width, target_h), interpolation=cv2.INTER_NEAREST).astype(bool)
     crop = torso_crop(width, target_h, box)
     rgb = cv2.cvtColor(display, cv2.COLOR_BGR2RGB)[crop]
     return rgb, stable_mask[crop], heat[crop], centre
@@ -195,13 +201,13 @@ def main():
             row[2] = ("True " if correct else "False ") + ("positive" if decision else "negative")
             status.append({"case":label, "manuscript":original, "refit":row[2], "positive_votes":round(10*votes.loc[child,"mean"])})
     (FIGURES.parent/"case_decision_check.json").write_text(json.dumps(status,indent=2)+"\n")
-    build("Illustrative held-out case interpretation", cases["main"], "figure5_case_interpretability", manifest, timeline)
+    build("Illustrative held-out case interpretation", cases["main"], "illustrative_tp_fn", manifest, timeline)
     build("Supplementary held-out case interpretation", cases["supplement"], "figure_s1_case_interpretability", manifest, timeline)
     payload = {
         "privacy": "Source frames are face-excluded torso crops without identifiers; publication requires confirmation of participant-image consent and ethics approval.",
         "interpretation": "Candidate windows are weakly supervised and not validated clinical-event localisations; heatmaps show residual optical-flow magnitude.",
-        "case_selection": "Prespecified illustrative TP, FN, FP, and TN from the locked temporal RR-guided repeated-CV decisions; expert-subset cases were chosen to expose endpoint concordance and discordance.",
-        "files": ["figure5_case_interpretability.pdf", "figure_s1_case_interpretability.pdf"],
+        "case_selection": "Prespecified illustrative TP, FN, FP, and TN from the locked temporal RR-guided repeated-CV decisions.",
+        "files": ["illustrative_tp_fn.pdf", "figure_s1_case_interpretability.pdf"],
     }
     (ROOT / "outputs/manuscript/clinical_image_manifest.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(payload, indent=2))

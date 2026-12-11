@@ -1,9 +1,0 @@
-endpoint,source_pair,scale,n_paired,annotator_1_distribution,annotator_2_distribution,n_agree,percent_agreement,kappa_type,cohen_kappa,kappa_bootstrap_95_ci_lower,kappa_bootstrap_95_ci_upper,valid_bootstrap_replicates,note
-recession,doctor 1 versus doctor 2,ordinal,50,"{""1"": 12, ""2"": 20, ""3"": 18}","{""1"": 11, ""2"": 21, ""3"": 18}",47,94.0,linear-weighted Cohen kappa,0.9263984298331698,0.8279210362808632,1.0,10000,
-tracheal_tug,doctor 1 versus doctor 2,nominal,50,"{""0"": 34, ""1"": 9, ""2"": 2, ""3"": 5}","{""0"": 40, ""1"": 3, ""2"": 2, ""3"": 5}",44,88.0,unweighted Cohen kappa,0.7232472324723247,0.48453608247422675,0.9063670411985019,10000,
-head_bob,doctor 1 versus doctor 2,nominal,50,"{""0"": 10, ""1"": 38, ""3"": 2}","{""0"": 10, ""1"": 37, ""2"": 1, ""3"": 2}",47,94.0,unweighted Cohen kappa,0.8484848484848484,0.6396342255717254,1.0,10000,
-nasal_flaring,doctor 1 versus doctor 2,nominal,50,"{""0"": 39, ""1"": 11}","{""0"": 39, ""1"": 11}",50,100.0,unweighted Cohen kappa,1.0,1.0,1.0,10000,
-respiratory_rate,doctor 1 versus doctor 2,continuous,29,,,29,100.0,not applicable to continuous RR,,,,,Mean absolute paired difference: 0.000 breaths/min.
-colour,doctor 1 versus doctor 2,nominal,50,"{""1"": 50}","{""1"": 50}",50,100.0,unweighted Cohen kappa,,,,0,Kappa not estimable when both raters use only one category.
-breathing_pattern,doctor 1 versus doctor 2,ordinal,50,"{""1"": 37, ""2"": 8, ""3"": 5}","{""1"": 33, ""2"": 10, ""3"": 7}",44,88.0,linear-weighted Cohen kappa,0.8110831234256927,0.6402818844400919,0.9367088607594937,10000,
-consciousness,doctor 1 versus doctor 2,nominal,50,"{""0"": 38, ""1"": 12}","{""0"": 38, ""1"": 12}",50,100.0,unweighted Cohen kappa,1.0,1.0,1.0,10000,

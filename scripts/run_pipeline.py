@@ -24,10 +24,12 @@ STAGES = {
         "extract_optical_flow_features.py", "run_optical_flow_baselines.py",
         "tune_optical_flow_thresholds.py", "extract_frozen_video_embeddings.py",
         "run_frozen_encoder_baselines.py", "train_multitask_adapter.py",
-        "train_temporal_adapter.py", "run_clip_mil.py", "run_granular_baselines.py",
-        "analyze_and_report.py", "analyze_imci_rr.py", "publication_tables.py", "analyze_interrater_reliability.py",
+        "train_temporal_adapter.py",
+        "analyze_and_report.py", "analyze_imci_rr.py", "publication_tables.py",
     ],
+    "agreement": ["build_manifests.py", "recession_agreement.py"],
     "extended": [
+        "build_manifests.py",
         "extract_anatomical_motion_features.py", "run_torso_zone_ablations.py",
         "extract_videomae_embeddings.py", "run_videomae_baselines.py",
         "train_sign_guided_mil.py", "build_event_evidence_outputs.py", "analyze_extended_video_models.py",
@@ -44,16 +46,23 @@ def main():
     parser.add_argument("--stage", choices=STAGES, required=True)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--reference-archive", type=Path, help="Manuscript ZIP containing the original figure PDFs")
+    parser.add_argument("--paper-docx", type=Path, help="Use the exact embedded Figure 1 from the local Word manuscript")
     args = parser.parse_args()
+    if args.paper_docx and (args.stage != "figures" or args.reference_archive):
+        parser.error("--paper-docx is for the figures stage and selects the Word source")
     if args.stage == "cases" and not args.reference_archive and not args.dry_run:
         parser.error("--stage cases requires --reference-archive")
     for script in STAGES[args.stage]:
+        if args.paper_docx and script == "build_figure1_clinical_frames.py":
+            continue
         path = ROOT / "scripts" / script
         if not path.is_file():
             raise FileNotFoundError(path)
         extra = []
-        if args.stage in ("rr", "recorded-outcome") and script in ("build_manifests.py", "validate_dataset.py"):
+        if args.stage in ("rr", "recorded-outcome", "prepare") and script in ("build_manifests.py", "validate_dataset.py"):
             extra = ["--cohort-only"]
+        if args.paper_docx and script == "build_lancet_paper_assets.py":
+            extra = ["--paper-docx", str(args.paper_docx.resolve())]
         if args.reference_archive and script == "match_case_panels.py":
             extra = [str(args.reference_archive.resolve())]
         if args.reference_archive and script == "build_figure1_clinical_frames.py":

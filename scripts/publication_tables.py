@@ -26,7 +26,7 @@ def facility_table(data):
         values["Age-specific fast breathing n (%)"] = count(fast, len(subset))
         for field, label in [("cough_history", "Cough history"), ("cough_observed", "Cough observed"),
                              ("diff_breath_history", "Difficult-breathing history"),
-                             ("diff_breath_observed", "Recorded difficult-breathing outcome")]:
+                             ("diff_breath_observed", "Recorded WOB")]:
             values[label + " n (%)"] = count(subset[field] == 1, len(subset))
         for low, high in bands:
             group = fast[subset.age.between(low, high)]

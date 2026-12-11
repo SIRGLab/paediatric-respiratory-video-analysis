@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build publication figures and auditable secondary tables for the LaTeX paper.
+"""Build publication figures and auditable secondary tables for the study.
 
 Most panels are generated from held-out predictions or aggregate metadata.
 Figure 1 may embed explicitly prepared face-excluded, identifier-free study
@@ -10,9 +10,7 @@ written to the manuscript directory.
 from __future__ import annotations
 
 import json
-import math
 import re
-import sys
 from pathlib import Path
 
 import matplotlib
@@ -20,16 +18,9 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib import patches
-from matplotlib.colors import LinearSegmentedColormap
 import numpy as np
 import pandas as pd
-from scipy.stats import spearmanr
 from sklearn.metrics import (
-    average_precision_score,
-    balanced_accuracy_score,
-    cohen_kappa_score,
-    confusion_matrix,
-    matthews_corrcoef,
     roc_auc_score,
     roc_curve,
 )
@@ -447,83 +438,6 @@ def make_wob_figure() -> None:
     save(fig, "figure3_wob_results")
 
 
-def bootstrap_repeated_auc(frame, endpoint, probability, n=BOOTSTRAPS):
-    repeats = sorted(frame.repeat.unique())
-    children = frame[frame.repeat == repeats[0]][["child_id", endpoint]].sort_values("child_id").reset_index(drop=True)
-    y = children[endpoint].to_numpy(int)
-    matrix = {}
-    for repeat in repeats:
-        group = frame[frame.repeat == repeat].sort_values("child_id").reset_index(drop=True)
-        if not np.array_equal(group.child_id, children.child_id):
-            raise AssertionError("Repeated granular predictions contain different children")
-        matrix[repeat] = group[probability].to_numpy(float)
-    point = float(np.mean([roc_auc_score(y, matrix[r]) for r in repeats]))
-    rng = np.random.default_rng(SEED + 7)
-    positive, negative = np.flatnonzero(y == 1), np.flatnonzero(y == 0)
-    values = []
-    for _ in range(n):
-        index = np.r_[rng.choice(positive, len(positive), replace=True), rng.choice(negative, len(negative), replace=True)]
-        values.append(np.mean([roc_auc_score(y[index], matrix[r][index]) for r in repeats]))
-    return point, float(np.percentile(values, 2.5)), float(np.percentile(values, 97.5))
-
-
-def expert_vs_wob_table() -> pd.DataFrame:
-    sys.path.insert(0, str(ROOT / "scripts"))
-    import analyze_interrater_reliability as reliability
-
-    rows = []
-    for row_number, row in reliability.worksheet_rows(reliability.source_bytes(), "scoring paed").items():
-        raw_id = row.get("A", "")
-        if row_number < 3 or not raw_id.startswith("100-"):
-            continue
-        child_match = re.search(r"ID-?\s*(\d+)", raw_id, re.I)
-        if not child_match:
-            raise ValueError(f"Missing child ID in annotation row {row_number}")
-        record = {"child_id": child_match.group(1)}
-        for name, column in (("recession", "B"), ("breathing_pattern", "H")):
-            first = reliability.numeric_prefix(row.get(column, ""))
-            second = reliability.iona_value(row.get(column, ""))
-            record[f"{name}_doctor1"] = first
-            record[f"{name}_doctor2"] = first if second is None else second
-        rows.append(record)
-    paired = pd.DataFrame(rows)
-    cohort = pd.read_csv(DERIVED / "cohort_manifest.csv", dtype={"child_id": str})[["child_id", "wob_binary"]]
-    granular = pd.read_csv(DERIVED / "granular_annotations.csv", dtype={"child_id": str})[["child_id", "granular_binary_concern"]]
-    paired = paired.merge(cohort, on="child_id", validate="one_to_one").merge(granular, on="child_id", validate="one_to_one")
-    endpoints = {
-        "Derived expert recession concern": paired.granular_binary_concern.astype(int),
-        "Doctor 1 significant recession": (paired.recession_doctor1 == 3).astype(int),
-        "Doctor 2 significant recession": (paired.recession_doctor2 == 3).astype(int),
-        "Doctor 1 significant breathing pattern": (paired.breathing_pattern_doctor1 == 3).astype(int),
-        "Doctor 2 significant breathing pattern": (paired.breathing_pattern_doctor2 == 3).astype(int),
-    }
-    y = paired.wob_binary.to_numpy(int)
-    output = []
-    for name, prediction in endpoints.items():
-        prediction = np.asarray(prediction, int)
-        tn, fp, fn, tp = confusion_matrix(y, prediction, labels=[0, 1]).ravel()
-        output.append(
-            {
-                "endpoint": name,
-                "n": len(y),
-                "tp": int(tp),
-                "fp": int(fp),
-                "fn": int(fn),
-                "tn": int(tn),
-                "accuracy": float((tp + tn) / len(y)),
-                "sensitivity": float(tp / (tp + fn)),
-                "specificity": float(tn / (tn + fp)),
-                "balanced_accuracy": float(balanced_accuracy_score(y, prediction)),
-                "mcc_phi": float(matthews_corrcoef(y, prediction)),
-                "cohen_kappa": float(cohen_kappa_score(y, prediction)),
-                "spearman_r": float(spearmanr(y, prediction).statistic),
-            }
-        )
-    result = pd.DataFrame(output)
-    result.to_csv(TABLES / "expert_vs_original_wob.csv", index=False)
-    return result
-
-
 def subgroup_auc_intervals(frame):
     cohort = pd.read_csv(DERIVED / "cohort_manifest.csv", dtype={"child_id": str})
     cohort["age_group"] = pd.cut(cohort.age, [-1, 1, 11, 59], labels=["0-1 months", "2-11 months", "12-59 months"])
@@ -564,111 +478,21 @@ def subgroup_auc_intervals(frame):
     return result
 
 
-def make_interpretation_figure(expert_table: pd.DataFrame) -> None:
-    granular = pd.read_csv(ROOT / "outputs/granular_baselines/predictions.csv", dtype={"child_id": str})
-    estimates = []
-    labels = {
-        "granular_binary_concern": "Derived recession concern",
-        "recession_significant": "Significant recession",
-        "breathing_pattern_significant": "Significant breathing pattern",
-    }
-    for endpoint, label in labels.items():
-        group = granular[(granular.endpoint == endpoint) & (granular.features == "fusion")]
-        point, low, high = bootstrap_repeated_auc(group, "target", "probability")
-        estimates.append({"endpoint": label, "auc": point, "low": low, "high": high})
-    estimates = pd.DataFrame(estimates)
-
-    temporal = pd.read_csv(ROOT / "outputs/temporal_adapter/predictions.csv", dtype={"child_id": str})
-    temporal = temporal[temporal.condition == "temporal_rr_guided"].copy()
-    subgroups = subgroup_auc_intervals(temporal)
-
-    fig, axes = plt.subplots(1, 3, figsize=(14.2, 4.4), gridspec_kw={"width_ratios": [0.9, 1.0, 1.3]})
-    derived = expert_table[expert_table.endpoint == "Derived expert recession concern"].iloc[0]
-    matrix = np.array([[derived.tn, derived.fp], [derived.fn, derived.tp]])
-    cmap = LinearSegmentedColormap.from_list("breath", ["#F4F7F8", "#8BC1D5", BLUE])
-    ax = axes[0]
-    ax.imshow(matrix, cmap=cmap, vmin=0, vmax=matrix.max())
-    for i in range(2):
-        for j in range(2):
-            ax.text(j, i, f"{int(matrix[i, j])}", ha="center", va="center", fontsize=17, weight="bold", color="white" if matrix[i, j] > 15 else INK)
-    ax.set_xticks([0, 1], ["No concern", "Concern"])
-    ax.set_yticks([0, 1], ["WoB absent", "WoB present"])
-    ax.set_xlabel("Derived expert recession endpoint")
-    ax.set_title("a  Related outcomes, weak concordance")
-    ax.text(0.5, -0.28, f"Balanced accuracy {derived.balanced_accuracy:.3f}; MCC {derived.mcc_phi:.3f}\nDifferent constructs—not a human ceiling", transform=ax.transAxes, ha="center", fontsize=8, color=GREY)
-    ax.tick_params(length=0)
-
-    ax = axes[1]
-    display = estimates.iloc[::-1].reset_index(drop=True)
-    y = np.arange(len(display))
-    for i, row in display.iterrows():
-        ax.plot([row.low, row.high], [i, i], color=BLUE if row.auc > 0.7 else GREY, lw=1.6)
-        ax.scatter(row.auc, i, s=44, color=BLUE if row.auc > 0.7 else GREY, zorder=3)
-        ax.text(min(0.99, row.high + 0.02), i, f"{row.auc:.3f}", va="center", fontsize=7.5)
-    ax.axvline(0.5, color=GREY, ls="--", lw=1)
-    ax.set_yticks(y, display.endpoint)
-    ax.set(xlim=(0.35, 1.02), xlabel="Nested-CV ROC AUC (95% CI)", title="b  Learnability of expert signs")
-    ax.spines[["top", "right", "left"]].set_visible(False)
-    ax.grid(axis="x", color="#D9E0E3", lw=0.7)
-
-    ax = axes[2]
-    order = [
-        "0-1 months", "2-11 months", "12-59 months", "Female", "Male",
-        "Referral hospital", "Subdistrict hospital", "Community clinics", "RR <40", "RR 40-59", "RR >=60",
-    ]
-    display = subgroups.set_index("level").loc[order].reset_index().iloc[::-1].reset_index(drop=True)
-    y = np.arange(len(display))
-    for i, row in display.iterrows():
-        colour = RED if row.level == "Subdistrict hospital" else BLUE
-        ax.plot([row.ci_low, row.ci_high], [i, i], color=colour, lw=1.3)
-        ax.scatter(row.auc, i, s=32, color=colour, zorder=3)
-        ax.text(0.99, i, f"{row.auc:.2f} ({int(row.positives)}/{int(row.n)})", ha="right", va="center", fontsize=6.8)
-    ax.axvline(0.5, color=GREY, ls="--", lw=1)
-    ax.set_yticks(y, display.level)
-    ax.set(xlim=(0.25, 1.0), xlabel="Mean repeated-CV ROC AUC (95% CI)", title="c  Subgroup stress tests")
-    ax.spines[["top", "right", "left"]].set_visible(False)
-    ax.grid(axis="x", color="#D9E0E3", lw=0.7)
-    ax.text(0.99, -0.15, "labels show positives / total", transform=ax.transAxes, ha="right", fontsize=7, color=GREY)
-    fig.tight_layout(w_pad=2.1)
-    save(fig, "figure4_interpretation")
-
-
-def make_cohort_table() -> None:
-    cohort = pd.read_csv(DERIVED / "cohort_manifest.csv")
-    rows = []
-    for label, group in (("All children", cohort), ("Observed WoB absent", cohort[cohort.wob_binary == 0]), ("Observed WoB present", cohort[cohort.wob_binary == 1])):
-        rows.append(
-            {
-                "group": label,
-                "n": len(group),
-                "age_median": float(group.age.median()),
-                "age_q1": float(group.age.quantile(0.25)),
-                "age_q3": float(group.age.quantile(0.75)),
-                "male_n": int((group.sex == 1).sum()),
-                "male_pct": 100 * float((group.sex == 1).mean()),
-                "rr_median": float(group.respiratory_rate.median()),
-                "rr_q1": float(group.respiratory_rate.quantile(0.25)),
-                "rr_q3": float(group.respiratory_rate.quantile(0.75)),
-                "facility_1_n": int((group.facility_code == 1).sum()),
-                "facility_2_n": int((group.facility_code == 2).sum()),
-                "facility_3_n": int((group.facility_code == 3).sum()),
-            }
-        )
-    pd.DataFrame(rows).to_csv(TABLES / "cohort_summary.csv", index=False)
-
-
-def main() -> None:
+def main(paper_docx=None) -> None:
     FIGURES.mkdir(parents=True, exist_ok=True)
     TABLES.mkdir(parents=True, exist_ok=True)
     set_style()
-    make_cohort_table()
-    expert_table = expert_vs_wob_table()
-    make_pipeline_figure()
+    if paper_docx:
+        from manuscript_workflow import export_workflow
+        export_workflow(paper_docx, FIGURES)
+    else:
+        make_pipeline_figure()
     make_rr_figure()
     make_wob_figure()
-    make_interpretation_figure(expert_table)
+    temporal = load_core_models()["Temporal RR-guided"]
+    subgroup_auc_intervals(temporal)
     manifest = {
-        "privacy": "Figure 1 contains face-excluded study crops when supplied. Figures 2 through 4 summarise model results.",
+        "privacy": "Figure 1 contains face-excluded study crops when supplied. Figures 2 and 3 summarise model results.",
         "figures": sorted(path.name for path in FIGURES.glob("figure*.pdf")),
         "tables": sorted(path.name for path in TABLES.glob("*.csv")),
         "bootstrap_replicates": BOOTSTRAPS,
@@ -679,4 +503,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--paper-docx", type=Path)
+    main(parser.parse_args().paper_docx)

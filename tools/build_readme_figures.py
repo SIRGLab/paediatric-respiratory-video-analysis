@@ -20,7 +20,7 @@ def workflow():
     ax.axis("off")
     fig.patch.set_facecolor("#F7FAFC")
     ax.text(0.2, 5.05, "One recording, two distinct tasks", size=19, weight="bold", color=INK)
-    ax.text(0.2, 4.6, "Respiratory-rate measurement and assessment of the recorded difficult-breathing outcome", color=INK, size=11)
+    ax.text(0.2, 4.6, "Respiratory-rate measurement and assessment of recorded work of breathing", color=INK, size=11)
 
     def box(x, y, width, height, title, subtitle, colour):
         ax.add_patch(FancyBboxPatch((x, y), width, height, boxstyle="round,pad=0.10,rounding_size=0.10", fc="white", ec=colour, lw=1.6))

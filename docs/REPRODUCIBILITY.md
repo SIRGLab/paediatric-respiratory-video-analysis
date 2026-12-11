@@ -14,7 +14,7 @@ RR evaluation holds out each facility once. Each of the 332 children contributes
 
 For the recorded outcome, the master seed is `20260829`. Ten repeats each have five outer folds and four inner folds. A child appears once in the outer test partitions per repeat. The temporal network trains only on inner-fit children. Inner validation determines early stopping, calibration and the operating threshold. The additional RR loss carries a fixed weight of 0.5. The no-RR comparison uses zero. The test predictions are pooled within each repeat, the ten metrics are averaged, and 2,000 stratified child-bootstrap samples produce percentile confidence intervals.
 
-The expert-subset models use ten repeats of four outer folds with three inner folds. Inter-rater agreement uses 10,000 video-level bootstrap samples. Preserve source Stata row order when recreating split files. Use a separate working directory for each dataset, software version or change in feature settings. Per-video feature caches are reused, and fitted analyses replace their own generated outputs.
+The separately described recession-agreement method resamples 50 paired video assessments 10,000 times. Preserve source Stata row order when recreating split files. Use a separate working directory for each dataset, software version or change in feature settings. Per-video feature caches are reused, and fitted analyses replace their own generated outputs.
 
 ## Full analysis and figures
 
@@ -27,24 +27,28 @@ python -m pip install -r requirements-videomae.txt
 python scripts/run_pipeline.py --stage prepare
 python scripts/run_pipeline.py --stage primary
 python scripts/run_pipeline.py --stage extended
-python scripts/run_pipeline.py --stage figures --reference-archive /path/to/manuscript.zip
-python scripts/run_pipeline.py --stage cases --reference-archive /path/to/manuscript.zip
+python scripts/run_pipeline.py --stage figures --paper-docx manuscript.docx
 ```
 
-| Figure | Source for regeneration |
+`prepare` and `primary` use only the source videos and Stata table. The extended stage reads the authorised workbook to train the sign-guided comparator. Use `--stage rr` or `--stage recorded-outcome` for either main endpoint alone.
+
+| Manuscript item | Inputs and output |
 | --- | --- |
-| 1, workflow | Architecture drawing plus face-excluded example panels embedded in the manuscript Figure 5 PDF. Poppler's `pdfimages` extracts these locally. |
-| 2, respiratory rate | Refit optical-flow predictions, held-out facility and subgroup summaries. The public-data `rr` stage also builds this figure. |
-| 3, recorded outcome | Repeat-specific held-out probabilities, raw and calibrated scores, and the aggregate comparison tables from primary and extended analysis. |
-| 4, expert endpoints and subgroups | Authorised workbook, expert model predictions and recorded-outcome predictions. |
-| 5 and S1, cases | Public study recordings, locally generated clip scores and the two reference PDFs. The case matcher checks the four torso crops against the expert-subset recordings. Ambiguous matches raise an error. The figure's classifications and scores come from the new fit. |
+| Tables 1–2 and Figure 2 | Source cohort and facility-held-out RR estimates. The `rr` stage refits the random forest and generates the figure and classification tables. |
+| Table 3 and Figure 3 | Per-repeat outer-test predictions from the main and comparison models, inner-fold thresholds and calibration. Figure 3 also uses the extended-model estimates. |
+| Table S1 | Extended video-only models. The dense model has a point estimate only. |
+| Table S2 | Paired ROC-AUC differences with comparator minus selected model as the sign convention. The main-model analysis outputs selected minus comparator, so reverse both the sign and the interval endpoints when comparing. |
+| Table S3 | RR error by facility, reference-rate band, age group and sex. |
+| Table S4 | Raw and calibrated Brier scores, ten-quantile expected calibration errors and ROC AUC. |
+| Figure 1 | The Word option copies the embedded PNG exactly. To regenerate from the drawing code and local clinical panels, supply the original reference ZIP with `--reference-archive`. |
+| Additional analyses | The primary and extended stages generate the risk–coverage, clinical context and dense-versus-selected comparisons. The figures stage writes recorded-WOB subgroup AUCs and intervals. |
 
-The reference archive must contain `figures/figure5_case_interpretability.pdf` and `figures/figure_s1_case_interpretability.pdf` from the study. Only the workflow thumbnails and the original choice of four cases depend on these figures. For the case illustrations the renderer calculates the heatmaps on a 480-pixel-wide display frame. The RR feature extractor uses 160-pixel-wide frames.
+The executable recession-agreement method uses the workbook's derived recession endpoint and the recorded WOB outcome. Run `python scripts/run_pipeline.py --stage agreement` with an authorised workbook. The revised Results contain no numerical estimate for this comparison.
 
-## Verification record
+The supplement describes four illustrative cases, including the false positive and true negative in the Figure S1 caption. To reconstruct their selection, run `python scripts/run_pipeline.py --stage cases --reference-archive /path/to/original-figures.zip` after the extended stage. The historical archive supplies the two local case-panel PDFs. The renderer calculates flow at 160 pixels wide within the selected interval and then resizes it for display. It writes the supplementary pair and the other two examples locally. The supplied Word version embeds Figures 1–3.
 
-The three facility-held-out respiratory-rate models were refitted from the saved optical features and compared by child and held-out facility against all 332 saved predictions. The largest absolute difference was below 0.000000000001 breaths/min. The 2,000-sample bootstrap gave MAE 4.88 breaths/min (95% CI 4.22–5.61). The refit reproduced all four age-specific threshold classification rows. The clinical workbook reproduced 47 of 50 exact recession-score agreements and weighted kappa 0.926 (95% CI 0.828–1.000). The revised Figure 1 PNG matched with matplotlib 3.11.2 and the Figure 2 PNG matched with matplotlib 3.7.5. [RR check](../results/rr_reproduction.json) · [IMCI classifications](../results/imci_rr_classification.csv) · [Rater agreement](../results/interrater_reliability.csv)
+## Verification
 
-The recorded-outcome, expert-model and subgroup AUCs distributed under `results/` are manuscript reference estimates. A new neural training run writes its own estimates under `outputs/`. The release tests check the video example, split separation, model interfaces, metric calculations, and aggregate consistency. A complete neural retraining was not part of the release verification.
+The full-cohort RR refit reproduced all 332 saved predictions to within 10⁻¹² breaths/min and all four IMCI classification rows. The stored splitting configuration reproduces the 996 facility assignments, 16,600 outer-fold rows and 53,120 inner-fold rows. WOB estimates distributed in this release come from the manuscript. Running the model locally generates new predictions. [RR check](../results/rr_reproduction.json) · [IMCI counts](../results/imci_rr_classification.csv)
 
-A fresh clone regenerated the 996 RR assignments, 16,600 outer-fold rows and 53,120 inner-fold rows in the same order as the saved split files under two different Python hash seeds. It also reproduced all four source case selections, regenerated four aggregate tables, and loaded the pinned VideoMAE weights to obtain a finite 768-value embedding from a synthetic 16-frame clip.
+The repository includes aggregate reference values for the seven numbered tables. The comparison and calibration tables contain the values and precision used in the revised manuscript. [Table 1](../results/cohort_case_mix_by_facility.csv) · [Table 2](../results/imci_rr_classification.csv) · [Table 3](../results/model_performance.csv) · [Table S1](../results/extended_video_models.csv) · [Table S2](../results/paired_auc_differences.csv) · [Table S3](../results/rr_subgroups.csv) · [Table S4](../results/calibration.csv)

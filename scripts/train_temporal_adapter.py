@@ -153,22 +153,22 @@ def score(y, probability, prediction):
     }
 
 
-def main():
-    OUT.mkdir(parents=True, exist_ok=True); device=torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
-    cohort=pd.read_csv(DERIVED/"cohort_manifest.csv",dtype={"child_id":str})
-    optical=pd.read_csv(DERIVED/"optical_flow_features.csv",dtype={"child_id":str})
+def run(derived, cache, out, expected_children, conditions, repeats=None):
+    out.mkdir(parents=True, exist_ok=True); device=torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+    cohort=pd.read_csv(derived/"cohort_manifest.csv",dtype={"child_id":str})
+    optical=pd.read_csv(derived/"optical_flow_features.csv",dtype={"child_id":str})
     data=cohort.merge(optical,on="child_id",validate="one_to_one").set_index("child_id",drop=False)
     child_ids=data.child_id.tolist()
-    sequences=np.stack([np.load(CACHE/f"{child_id}.npz")["sequence"].astype(np.float32) for child_id in child_ids])
-    if sequences.shape != (332,12,512): raise AssertionError(f"Unexpected sequence shape {sequences.shape}")
+    sequences=np.stack([np.load(cache/f"{child_id}.npz")["sequence"].astype(np.float32) for child_id in child_ids])
+    if sequences.shape != (expected_children,12,512): raise AssertionError(f"Unexpected sequence shape {sequences.shape}")
     sequence_by_child={child_id:sequences[i] for i,child_id in enumerate(child_ids)}
-    outer=pd.read_csv(DERIVED/"splits"/"wob_outer.csv",dtype={"child_id":str}); inner=pd.read_csv(DERIVED/"splits"/"wob_inner.csv",dtype={"child_id":str})
+    outer=pd.read_csv(derived/"splits"/"wob_outer.csv",dtype={"child_id":str}); inner=pd.read_csv(derived/"splits"/"wob_inner.csv",dtype={"child_id":str})
     predictions=[]; folds=[]
-    for repeat in sorted(outer.repeat.unique()):
+    for repeat in sorted(outer.repeat.unique()) if repeats is None else repeats:
         for outer_fold in sorted(outer.loc[outer.repeat==repeat,"outer_fold"].unique()):
             oa=outer[(outer.repeat==repeat)&(outer.outer_fold==outer_fold)]; test_ids=oa.loc[oa.partition=="test","child_id"].tolist()
             nested=inner[(inner.repeat==repeat)&(inner.outer_fold==outer_fold)]
-            for condition,rr_weight in CONDITIONS.items():
+            for condition,rr_weight in conditions.items():
                 validation_y=[]; validation_p=[]; test_p=[]; test_rr=[]
                 for inner_fold in sorted(nested.inner_fold.unique()):
                     assignment=nested[nested.inner_fold==inner_fold]
@@ -197,17 +197,22 @@ def main():
                     predictions.append({"condition":condition,"repeat":int(repeat),"outer_fold":int(outer_fold),"child_id":child_id,"actual_wob":int(y),"raw_probability_wob":float(p_raw),"probability_wob":float(p),"threshold":cutoff,"predicted_wob":int(d),"actual_rr":float(data.loc[child_id,"respiratory_rate"]),"auxiliary_rr_prediction":float(r)})
                 print(f"{condition} repeat {repeat} fold {outer_fold}: AUC={metric['roc_auc']:.3f} BA={metric['balanced_accuracy']:.3f}",flush=True)
     for filename,rows in (("predictions.csv",predictions),("fold_metrics.csv",folds)):
-        with (OUT/filename).open("w",newline="",encoding="utf-8") as handle:
+        with (out/filename).open("w",newline="",encoding="utf-8") as handle:
             writer=csv.DictWriter(handle,fieldnames=list(rows[0]));writer.writeheader();writer.writerows(rows)
     frame=pd.DataFrame(predictions); summary={}
-    for condition in CONDITIONS:
+    for condition in conditions:
         repeat_rows=[]
         for repeat in sorted(frame.repeat.unique()):
             subset=frame[(frame.condition==condition)&(frame.repeat==repeat)]; row=score(subset.actual_wob,subset.probability_wob,subset.predicted_wob)
             row["auxiliary_rr_mae"]=float(np.mean(np.abs(subset.auxiliary_rr_prediction-subset.actual_rr)));repeat_rows.append(row)
         summary[condition]={name:{"mean":float(np.mean([r[name] for r in repeat_rows])),"std":float(np.std([r[name] for r in repeat_rows],ddof=1))} for name in repeat_rows[0]}
-    with (OUT/"metrics.json").open("w",encoding="utf-8") as handle:json.dump(summary,handle,indent=2);handle.write("\n")
+    with (out/"metrics.json").open("w",encoding="utf-8") as handle:json.dump(summary,handle,indent=2);handle.write("\n")
     print(json.dumps(summary,indent=2))
 
 
-if __name__=="__main__":main()
+def main():
+    run(DERIVED, CACHE, OUT, 332, CONDITIONS)
+
+
+if __name__ == "__main__":
+    main()

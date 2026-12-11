@@ -30,34 +30,39 @@ def sample_indices(frame_count, clips=12, frames_per_clip=16, temporal_stride=4)
     return [start + np.arange(frames_per_clip) * temporal_stride for start in starts]
 
 
-def read_clips(path):
-    probe = cv2.VideoCapture(str(path))
-    frame_count = int(probe.get(cv2.CAP_PROP_FRAME_COUNT))
-    probe.release()
-    groups = sample_indices(frame_count)
-    wanted = {int(index) for group in groups for index in group}
-    frames = {}
+def read_clips(path, preprocessing):
+    """Transform the original sampled frames a clip at a time to bound host memory."""
     capture = cv2.VideoCapture(str(path))
-    current = 0
-    while True:
-        ok, frame = capture.read()
-        if not ok:
-            break
-        if current in wanted:
-            frames[current] = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-        current += 1
-    capture.release()
-    if len(frames) != len(wanted):
-        missing = sorted(wanted - set(frames))
-        raise RuntimeError(f"Failed to decode {len(missing)} sampled frames from {path}")
-    return [torch.from_numpy(np.stack([frames[int(index)] for index in group])) for group in groups]
+    try:
+        groups = sample_indices(int(capture.get(cv2.CAP_PROP_FRAME_COUNT)))
+        wanted = set(np.concatenate(groups))
+        frames = {}
+        clips = []
+        current = 0
+        for i, group in enumerate(groups):
+            while current <= group[-1]:
+                if not capture.grab():
+                    raise RuntimeError(f"Could not decode sampled source frame {current}")
+                if current in wanted:
+                    ok, frame = capture.retrieve()
+                    if not ok:
+                        raise RuntimeError(f"Could not retrieve sampled source frame {current}")
+                    frames[current] = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                current += 1
+            clip = torch.from_numpy(np.stack([frames[idx] for idx in group]))
+            clips.append(preprocessing(clip.permute(0, 3, 1, 2)))
+            if i + 1 < len(groups):
+                frames = {idx: frame for idx, frame in frames.items() if idx >= groups[i + 1][0]}
+        return clips
+    finally:
+        capture.release()
 
 
 def extract(model, preprocessing, clips, device, batch_size):
     outputs = []
     for start in range(0, len(clips), batch_size):
-        # Transform accepts T,C,H,W uint8 and produces C,T,H,W float.
-        batch = torch.stack([preprocessing(clip.permute(0, 3, 1, 2)) for clip in clips[start:start + batch_size]])
+        # Clips have already been transformed to C,T,H,W tensors.
+        batch = torch.stack(clips[start:start + batch_size])
         with torch.inference_mode(), torch.autocast(device_type="cuda", dtype=torch.float16, enabled=device.type == "cuda"):
             embedding = model(batch.to(device, non_blocking=True))
         outputs.append(embedding.float().cpu().numpy())
@@ -111,7 +116,7 @@ def main():
         if cache_has_sequence:
             status = "cached"
         else:
-            clips = read_clips(ROOT / row["video_path"])
+            clips = read_clips(ROOT / row["video_path"], preprocessing)
             embedding = extract(model, preprocessing, clips, device, args.batch_size)
             temporary = destination.with_suffix(".tmp.npz")
             np.savez_compressed(

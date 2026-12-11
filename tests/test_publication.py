@@ -28,12 +28,29 @@ class PublicationTests(unittest.TestCase):
             self.assertEqual(sorted(positions),list(range(len(positions))))
 
     def test_public_dataset_routes_skip_the_expert_workbook(self):
-        for stage in ("rr","recorded-outcome"):
+        for stage in ("prepare","rr","recorded-outcome"):
             output = StringIO()
             with patch.object(sys,"argv",["run_pipeline.py","--stage",stage,"--dry-run"]), redirect_stdout(output):
                 run_pipeline.main()
             self.assertIn("build_manifests.py --cohort-only",output.getvalue())
             self.assertIn("validate_dataset.py --cohort-only",output.getvalue())
+
+    def test_word_figure_route_uses_the_embedded_workflow(self):
+        output = StringIO()
+        with patch.object(sys, "argv", ["run_pipeline.py", "--stage", "figures",
+                                      "--paper-docx", "paper.docx", "--dry-run"]), redirect_stdout(output):
+            run_pipeline.main()
+        self.assertNotIn("build_figure1_clinical_frames", output.getvalue())
+        self.assertIn("build_lancet_paper_assets.py --paper-docx", output.getvalue())
+
+    def test_agreement_metrics_use_recorded_wob_as_reference(self):
+        from recession_agreement import estimates
+        actual = np.array([1, 1, 1, 0, 0], dtype=bool)
+        concern = np.array([1, 0, 0, 1, 0], dtype=bool)
+        result = estimates(actual, concern)
+        self.assertAlmostEqual(result["sensitivity"], 1/3)
+        self.assertAlmostEqual(result["specificity"], 1/2)
+        self.assertAlmostEqual(result["mcc"], -1/6)
 
     def test_workflow_figure_renders_with_local_panels(self):
         with tempfile.TemporaryDirectory() as d, patch.object(plots,"FIGURES",Path(d)):

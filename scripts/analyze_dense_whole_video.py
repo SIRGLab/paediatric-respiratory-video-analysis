@@ -61,18 +61,17 @@ def majority(frame):
 def main():
     dense = load("outputs/dense_whole_video_mil/predictions.csv")
     locked = load("outputs/temporal_adapter/predictions.csv", "temporal_rr_guided")
-    sparse = load("outputs/clip_mil/predictions.csv")
-    comparisons = {"versus_locked_temporal_rr_guided": compare(dense, locked), "versus_sparse_clip_mil": compare(dense, sparse)}
-    dense_m, locked_m, sparse_m = majority(dense), majority(locked), majority(sparse)
+    comparisons = {"versus_locked_temporal_rr_guided": compare(dense, locked)}
+    dense_m, locked_m = majority(dense), majority(locked)
     transitions = dense_m[["child_id", "actual_wob", "correct"]].rename(columns={"correct": "dense_correct"}).merge(
-        locked_m[["child_id", "correct"]].rename(columns={"correct": "locked_correct"}), on="child_id"
-    ).merge(sparse_m[["child_id", "correct"]].rename(columns={"correct": "sparse_correct"}), on="child_id")
+        locked_m[["child_id", "correct"]].rename(columns={"correct": "locked_correct"}), on="child_id",
+        validate="one_to_one")
     transition_counts = transitions.groupby(["locked_correct", "dense_correct"]).size().rename("children").reset_index()
     transition_counts.to_csv(OUT / "dense_vs_locked_child_transitions.csv", index=False)
     report = {
         "paired_2000_child_bootstrap": comparisons,
         "majority_vote_diagnostic": {
-            "dense_correct": int(dense_m.correct.sum()), "locked_correct": int(locked_m.correct.sum()), "sparse_clip_correct": int(sparse_m.correct.sum()),
+            "dense_correct": int(dense_m.correct.sum()), "locked_correct": int(locked_m.correct.sum()),
             "dense_rescued_locked_errors": int((~transitions.locked_correct & transitions.dense_correct).sum()),
             "dense_lost_locked_correct_cases": int((transitions.locked_correct & ~transitions.dense_correct).sum()),
         },

@@ -218,13 +218,6 @@ def main():
     mean=(rr.actual_rr+rr.predicted_rr)/2;difference=rr.predicted_rr-rr.actual_rr;bias=difference.mean();sd=difference.std(ddof=1)
     fig,axis=plt.subplots(figsize=(6,4));axis.scatter(mean,difference,s=14,alpha=.65);axis.axhline(bias,color="black");axis.axhline(bias+1.96*sd,color="tab:red",linestyle="--");axis.axhline(bias-1.96*sd,color="tab:red",linestyle="--");axis.set(xlabel="Mean RR (breaths/min)",ylabel="Predicted − reference RR");fig.tight_layout();fig.savefig(FIGURES/"rr_bland_altman.png",dpi=300);fig.savefig(FIGURES/"rr_bland_altman.pdf");plt.close(fig)
 
-    # Granular table from already repeated nested evaluation.
-    granular=json.load(open(ROOT/"outputs/granular_baselines/metrics.json"));granular_rows=[]
-    for endpoint,feature_sets in granular.items():
-        for feature_set,values in feature_sets.items():
-            granular_rows.append({"endpoint":endpoint,"features":feature_set,**{f"{metric}_mean":entry["mean"] for metric,entry in values.items()},**{f"{metric}_repeat_sd":entry["std"] for metric,entry in values.items()}})
-    pd.DataFrame(granular_rows).to_csv(TABLES/"granular_results.csv",index=False)
-
     with (OUT/"statistical_summary.json").open("w",encoding="utf-8") as handle:json.dump({"classification":summary,"rr":rr_summary,"ece":ece_value,"bootstrap_replicates":BOOTSTRAPS},handle,indent=2);handle.write("\n")
     print(f"Wrote {len(list(TABLES.glob('*')))} tables and {len(list(FIGURES.glob('*')))} figure files to {OUT}")
     print("Temporal ECE",round(ece_value,4),"RR MAE CI",rr_summary["mae"])

@@ -38,7 +38,6 @@ def main():
     paper.FIGURES.mkdir(parents=True,exist_ok=True)
     paper.TABLES.mkdir(parents=True,exist_ok=True)
     paper.set_style()
-    paper.make_cohort_table()
     paper.make_rr_figure()
     print(json.dumps(summary["intervals"]["mae"],indent=2))
 

@@ -1,7 +1,6 @@
 """Check the aggregate tables supplied with the manuscript release."""
 import csv
 import json
-import math
 from pathlib import Path
 
 RESULTS = Path(__file__).resolve().parents[1] / "results"
@@ -36,14 +35,23 @@ def main():
     if n != tp+fn+tn+fp or n != published["cohort"]["children"]:
         raise ValueError("Facility and classification denominators differ")
     same(sum(int(r["n"])*float(r["mae"]) for r in facilities)/n, rr["metrics"]["mae"], 10)
-    recession = next(r for r in table("expert_vs_original_wob.csv") if r["endpoint"] == "Derived expert recession concern")
-    a,b,c,d = [int(recession[k]) for k in ("tp","fp","fn","tn")]
-    phi = (a*d-b*c)/math.sqrt((a+b)*(a+c)*(d+b)*(d+c))
-    same(phi, float(recession["mcc_phi"]), 10)
     recorded = next(r for r in table("model_performance.csv") if r["model"] == "Temporal RR-guided" and r["metric"] == "roc_auc")
     same(float(recorded["estimate"]), published["recorded_outcome"]["auc"], 3)
+    selected_auc = float(recorded["estimate"])
+    extra_models = table("extended_video_models.csv")
+    selected_row = next(r for r in extra_models if r["Model"] == "Selected temporal RR-guided")
+    same(float(selected_row["ROC AUC"].split()[0]), selected_auc, 3)
+    differences = {r["Comparator"]:float(r["Comparator minus selected model"].replace("−", "-"))
+                   for r in table("paired_auc_differences.csv")}
+    for row in extra_models:
+        if row is not selected_row:
+            actual = float(row["ROC AUC"].split()[0]) - selected_auc
+            if abs(actual - differences[row["Model"]]) > 0.0011:
+                raise ValueError(f"Paired difference disagrees with the rounded AUC for {row['Model']}")
+    calibration = {r["Probability"]:r for r in table("calibration.csv")}
+    same(float(calibration["Inner-fold Platt calibrated"]["ROC AUC"]), selected_auc, 3)
     print(f"{n} children | RR MAE {rr['metrics']['mae']:.2f} breaths/min | fast-breathing sensitivity "
-          f"{sensitivity:.1%}, specificity {specificity:.1%} | expert endpoint MCC {phi:.3f}")
+          f"{sensitivity:.1%}, specificity {specificity:.1%} | recorded WOB AUC {float(recorded['estimate']):.3f}")
 
 
 if __name__ == "__main__":

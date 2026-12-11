@@ -1,6 +1,6 @@
 {
   "source": "Current manuscript draft, aggregate results only",
-  "cohort": {"children": 332, "recorded_outcome_positive": 67, "recorded_outcome_negative": 265, "expert_subset": 50},
+  "cohort": {"children": 332, "recorded_outcome_positive": 67, "recorded_outcome_negative": 265},
   "rr": {"mae": 4.88, "mae_ci95": [4.22, 5.61], "bias": -0.90, "mae_reference_ge60": 15.49, "bias_reference_ge60": -15.34},
   "recorded_outcome": {"auc": 0.659, "auc_ci95": [0.601, 0.716], "sensitivity": 0.675, "sensitivity_ci95": [0.604, 0.743], "specificity": 0.580, "specificity_ci95": [0.535, 0.623]},
   "imci": {"sensitivity": 0.714, "sensitivity_ci95": [0.614, 0.808], "specificity": 0.935, "specificity_ci95": [0.903, 0.964], "fast_breathing_n": 84, "not_fast_breathing_n": 248}

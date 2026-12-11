@@ -11,7 +11,10 @@ def validate_predictions(frame, test, cohort):
     keys = ["repeat","outer_fold","child_id"]
     if not pd.MultiIndex.from_frame(frame[keys]).sort_values().equals(pd.MultiIndex.from_frame(test[keys]).sort_values()):
         raise ValueError("Predictions do not match the saved outer test folds")
-    if frame.duplicated(["repeat","child_id"]).any() or len(frame) != 3320:
+    expected = set(cohort.index)
+    if (not cohort.index.is_unique or set(frame.repeat.unique()) != set(range(10))
+            or frame.duplicated(["repeat","child_id"]).any()
+            or any(set(group.child_id) != expected for _, group in frame.groupby("repeat"))):
         raise ValueError("Expected ten held-out predictions per child")
     if not np.array_equal(frame.actual_wob,cohort.loc[frame.child_id,"wob_binary"]):
         raise ValueError("Target differs from cohort manifest")
