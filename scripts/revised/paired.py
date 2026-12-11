@@ -34,7 +34,7 @@ def bootstrap_weights(y, site, value, n, rng):
     return out
 
 
-def stats(cohort, predictions, protocol, n):
+def stats(cohort, predictions, protocol, n, reference="paper_rr_guided"):
     site = cohort.facility_code.to_numpy()
     y = cohort.wob_binary.to_numpy()
     sp, sn = site[y == 1], site[y == 0]
@@ -50,7 +50,7 @@ def stats(cohort, predictions, protocol, n):
     wp = bootstrap_weights(y, site, 1, n, rng)
     wn = bootstrap_weights(y, site, 0, n, rng)
     rows = []
-    base = ranked_pairs(predictions["paper_rr_guided"], y)
+    base = ranked_pairs(predictions[reference], y)
     for name, p in predictions.items():
         assert np.isfinite(p).all()
         matrix = ranked_pairs(p, y)

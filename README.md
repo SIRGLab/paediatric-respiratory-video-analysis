@@ -13,12 +13,14 @@ Study software for video-based respiratory rate and provider-recorded difficult 
 
 The paired difference in child-disjoint AUC was +0.029 (95% CI −0.035 to +0.091). Excluding ages 0–1 months before fitting left 294 children. Their RR mean absolute error was 2.52 breaths/min and their child-disjoint WOB AUC was 0.732. These analyses reuse the original study cohort. Intervals describe sampling of children within the observed facility groups. [RR estimates and paired intervals](results/revised/rr_intervals.csv) · [WOB estimates and paired intervals](results/revised/wob_auc.csv) · [Sensitivity, specificity and average precision](results/revised/wob_operating.csv)
 
+In a post hoc analysis the difficult-breathing AUC was 0.678 without the individual video-derived breathing rate. Adding the individual rate changed AUC by +0.003 (95% CI −0.010 to +0.017). [Paired sensitivity analysis](results/revised/wob_cadence_sensitivity.csv)
+
 ## Reproduce the analysis
 
 The aggregate check and the seven manuscript tables require only Python's standard library.
 
 ```sh
-git clone --branch v2.0.6 https://github.com/SIRGLab/paediatric-respiratory-video-analysis.git
+git clone --branch v2.0.7 https://github.com/SIRGLab/paediatric-respiratory-video-analysis.git
 cd paediatric-respiratory-video-analysis
 python tools/check_results.py
 python scripts/revised/manuscript_tables.py

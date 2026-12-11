@@ -42,6 +42,7 @@ def commands(prepared):
         AGGREGATES / "rr_manuscript_tables.csv",
     ]
     yield [r / "history_context.py", STUDY, WORK, AGGREGATES]
+    yield [r / "cadence_sensitivity.py", STUDY, WORK, AGGREGATES]
     yield [STUDY / "tools/check_results.py", "--refit", AGGREGATES]
     yield [
         r / "manuscript_tables.py",

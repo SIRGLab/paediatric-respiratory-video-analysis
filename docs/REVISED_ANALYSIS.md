@@ -1,6 +1,6 @@
 # Reproducing the revised clinic analysis
 
-Start with the v2.0.6 source checkout and Mendeley dataset version 2 (332 videos and the source Stata table). Place the original dataset under `respiratory_distress/`. The cohort and primary revised fits use the source dataset and publicly available R3D-18 pretrained weights. [Input layout and source DOI](DATA.md)
+Start with the v2.0.7 source checkout and Mendeley dataset version 2 (332 videos and the source Stata table). Place the original dataset under `respiratory_distress/`. The cohort and primary revised fits use the source dataset and publicly available R3D-18 pretrained weights. [Input layout and source DOI](DATA.md)
 
 ## Environment and commands
 
@@ -49,6 +49,18 @@ For ROC AUC, average the positive–negative concordance indicators across repea
 Run `python scripts/revised/manuscript_tables.py` to render the seven manuscript tables from the committed aggregate CSVs without clinical data. The primary workflow runs the same table writer on its freshly generated aggregates. [Cohort case mix](../results/revised/cohort_case_mix_by_facility.csv)
 
 A secondary analysis adds the caregiver's recorded history. The score is the mean of the observed history indicator and a conditional video probability learned only on history-positive development children. Every provider-positive child in this cohort had positive history. The timing and independence of the two clinical observations are unverified. [History and conditional discrimination](../results/revised/history_context.csv)
+
+## Sensitivity to individual breathing cadence
+
+The primary WOB classifier uses the video-derived cadence twice. It enters the motion feature vector and sets the frequency range for measuring local motion. A post hoc sensitivity analysis removes the cadence descriptor and uses a fixed 10–120 breaths/min band for every child's recording, matching the prespecified search range of the tracker. The remaining 19 motion descriptors each contribute two summary measures. The sensitivity model combines these 38 values with the same 128 video features and refits the same standardised logistic regression to the provider-recorded WOB outcome. Both models use the original ten repeats of five child-level folds. The raw scores are compared by repeat-averaged ROC AUC with the same 4,000 paired child-bootstrap samples, stratified by facility and outcome.
+
+The individual-cadence and fixed-band AUCs were 0.681 and 0.678, respectively (paired difference +0.003, 95% interval −0.010 to +0.017). Both models retain breathing information visible in the footage. This analysis addresses the contribution of explicitly supplying each child's cadence and using it to filter the motion signal. [Paired result](../results/revised/wob_cadence_sensitivity.csv)
+
+The primary and cached refit workflows run this comparison automatically. To reproduce it separately after the primary fit, run the following from the repository root.
+
+```sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python scripts/revised/cadence_sensitivity.py . outputs/revised outputs/revised/aggregates
+```
 
 ## Manuscript figures
 

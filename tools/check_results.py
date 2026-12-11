@@ -12,6 +12,7 @@ KEYS = {
     "rr_intervals": ("cohort", "method", "metric"),
     "rr_manuscript_tables": ("stratifier", "group"),
     "wob_auc": ("protocol", "model", "comparison"),
+    "wob_cadence_sensitivity": ("protocol", "model", "comparison"),
     "wob_operating": ("protocol", "metric"),
     "wob_calibration": ("protocol", "model"),
 }
@@ -58,6 +59,17 @@ def main():
             > 2e-7
         ):
             raise ValueError(f"Paired AUC disagreement in {protocol}")
+    cadence = table(RESULTS, "wob_cadence_sensitivity")
+    full = cadence["child", "individual_cadence", "pooled"]
+    fixed = cadence["child", "fixed_band", "pooled"]
+    primary = wob["child", "direct_video", "pooled"]
+    if any(
+        not compare_cell(full[k], primary[k]) for k in ("auc", "low", "high", "pairs")
+    ):
+        raise ValueError("Cadence sensitivity uses a different primary WOB result")
+    difference = float(full["auc"]) - float(fixed["auc"])
+    if abs(difference - float(full["paired_difference"])) > 2e-7:
+        raise ValueError("Paired AUC disagreement in cadence sensitivity")
     count = 0
     for name in KEYS:
         released = table(RESULTS, name)

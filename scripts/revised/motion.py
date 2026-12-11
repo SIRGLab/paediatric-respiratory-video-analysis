@@ -1,5 +1,7 @@
 """Direct WOB model features and regularised probability head."""
 
+from itertools import repeat
+
 import numpy as np
 from scipy.signal import butter, hilbert, sosfiltfilt
 from sklearn.linear_model import LogisticRegression
@@ -14,10 +16,14 @@ def read_bag(path, rate):
         g = data["grid"].astype(float)
         fs = float(data["fs"])
     lo, hi = np.percentile(g, [2, 98], axis=0)
-    f = rate / 60.0
+    if rate is None:
+        band = [10 / 60, 120 / 60]
+    else:
+        f = rate / 60.0
+        band = [max(0.1, 0.65 * f), min(0.44 * fs, 1.55 * f)]
     sos = butter(
         2,
-        [max(0.1, 0.65 * f), min(0.44 * fs, 1.55 * f)],
+        band,
         fs=fs,
         btype="bandpass",
         output="sos",
@@ -50,7 +56,6 @@ def read_bag(path, rate):
             am, bm = abs(a), abs(b)
             phase = (a * b.conj()).real / (am * bm + 1e-8)
             feat = [
-                rate,
                 am.mean() / spatial_scale,
                 bm.mean() / spatial_scale,
                 np.mean(abs(a - b)) / spatial_scale,
@@ -59,6 +64,8 @@ def read_bag(path, rate):
                 np.mean(phase < -0.4),
                 am.std() / (am.mean() + 1e-8),
             ]
+            if rate is not None:
+                feat.insert(0, rate)
             for z in [xx, yy, xy + yx, xy - yx, dx, dy]:
                 v = z[t][:, inside]
                 feat.extend(
@@ -78,7 +85,8 @@ def video_design(study, work, ids, cadence):
         0
     ].astype("f4")
     pooled, motion = [], []
-    for child, rate in zip(ids, cadence):
+    rates = repeat(None) if cadence is None else cadence
+    for child, rate in zip(ids, rates):
         features, _ = read_bag(work / "traces" / (child + ".npz"), rate)
         with np.load(
             study / "artifacts/features/r3d18_dense_contiguous_v1" / (child + ".npz")
