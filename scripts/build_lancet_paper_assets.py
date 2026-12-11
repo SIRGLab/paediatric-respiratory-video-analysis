@@ -536,15 +536,17 @@ def main(paper_docx=None, subgroups_only=False, use_published_sign_auc=False) ->
     make_rr_figure()
     make_wob_figure(use_published_sign_auc)
     build_subgroups()
+    wob_figure = "figure3_public_refit.pdf" if use_published_sign_auc else "figure3_wob_results.pdf"
     manifest = {
         "privacy": "Figure 1 contains face-excluded study crops when supplied. Figures 2 and 3 summarise model results.",
-        "figures": sorted(path.name for path in FIGURES.glob("figure*.pdf")),
+        "figures": ["figure1_pipeline.pdf", "figure2_rr_results.pdf", wob_figure, "figure4_wob_subgroups.pdf"],
         "tables": sorted(path.name for path in TABLES.glob("*.csv")),
         "sign_guided_auc_source": "Table S1" if use_published_sign_auc else "local refit",
         "bootstrap_replicates": BOOTSTRAPS,
         "seed": SEED,
     }
-    (PAPER / "asset_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    manifest_name = "asset_manifest_public.json" if use_published_sign_auc else "asset_manifest.json"
+    (PAPER / manifest_name).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(manifest, indent=2))
 
 
